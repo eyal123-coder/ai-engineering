@@ -1,0 +1,553 @@
+{
+  "parts": [
+    {
+      "number": 1,
+      "title": "כלי עבודה",
+      "chapters": [
+        {
+          "number": 0,
+          "title": "Linux, Git ובדיקות תוכנה",
+          "level": "refresher"
+        },
+        {
+          "number": 1,
+          "title": "Python ל־AI: סביבות, NumPy, Pandas וקוד אסינכרוני",
+          "level": "refresher"
+        },
+        {
+          "number": 2,
+          "title": "עבודה עם Coding Agents: מפרט, בדיקות וביקורת הפלט",
+          "level": "junior"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "title": "מתמטיקה",
+      "chapters": [
+        {
+          "number": 3,
+          "title": "אלגברה לינארית: וקטורים, מטריצות ו־SVD",
+          "level": "refresher"
+        },
+        {
+          "number": 4,
+          "title": "הסתברות וסטטיסטיקה",
+          "level": "refresher"
+        },
+        {
+          "number": 5,
+          "title": "גרדיאנטים ואופטימיזציה",
+          "level": "refresher"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "title": "נתונים",
+      "chapters": [
+        {
+          "number": 6,
+          "title": "SQL לניתוח נתונים",
+          "level": "refresher"
+        },
+        {
+          "number": 7,
+          "title": "Data Pipelines",
+          "level": "junior"
+        },
+        {
+          "number": 8,
+          "title": "איכות נתונים, תיוג ו־Data Leakage",
+          "level": "junior"
+        },
+        {
+          "number": 9,
+          "title": "ניסויים ו־A/B Testing",
+          "level": "junior"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "title": "Machine Learning",
+      "chapters": [
+        {
+          "number": 10,
+          "title": "מהלך של פרויקט ML: Baseline, חלוקת נתונים ו־Overfitting",
+          "level": "refresher"
+        },
+        {
+          "number": 11,
+          "title": "מודלים לינאריים, עצים ו־Ensembles",
+          "level": "refresher"
+        },
+        {
+          "number": 12,
+          "title": "מדדים, כיול וניתוח שגיאות: הבסיס ל־Evaluation",
+          "level": "junior"
+        },
+        {
+          "number": 13,
+          "title": "Clustering, הורדת ממד וזיהוי חריגות",
+          "level": "junior"
+        },
+        {
+          "number": 14,
+          "title": "מערכות המלצה וסדרות זמן",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "title": "Deep Learning",
+      "chapters": [
+        {
+          "number": 15,
+          "title": "רשת נוירונים ו־Backpropagation מאפס",
+          "level": "refresher"
+        },
+        {
+          "number": 16,
+          "title": "PyTorch ולולאת האימון",
+          "level": "junior"
+        },
+        {
+          "number": 17,
+          "title": "אימון יציב: אתחול, Normalization ו־Regularization",
+          "level": "junior"
+        },
+        {
+          "number": 18,
+          "title": "CNN ו־Transfer Learning",
+          "level": "junior"
+        },
+        {
+          "number": 19,
+          "title": "עיבוד רצפים: מ־RNN ל־Attention",
+          "level": "junior"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "title": "Transformers ו־LLM מבפנים",
+      "chapters": [
+        {
+          "number": 20,
+          "title": "ארכיטקטורת Transformer",
+          "level": "junior"
+        },
+        {
+          "number": 21,
+          "title": "Tokenization ו־NLP בעברית",
+          "level": "advanced"
+        },
+        {
+          "number": 22,
+          "title": "איך מאמנים LLM: מ־Pretraining ועד Post-training",
+          "level": "junior"
+        },
+        {
+          "number": 23,
+          "title": "איך LLM מייצר תשובה: Sampling, KV Cache ומודלי Reasoning",
+          "level": "junior"
+        },
+        {
+          "number": 24,
+          "title": "בניית GPT קטן מאפס",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "title": "פיתוח עם LLM",
+      "chapters": [
+        {
+          "number": 25,
+          "title": "עבודה עם API ובחירת מודל",
+          "level": "junior"
+        },
+        {
+          "number": 26,
+          "title": "Prompt Engineering ו־Context Engineering",
+          "level": "junior"
+        },
+        {
+          "number": 27,
+          "title": "Structured Output ו־Tool Calling",
+          "level": "junior"
+        },
+        {
+          "number": 28,
+          "title": "אמינות: שגיאות, Retries, Streaming ו־Caching",
+          "level": "junior"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "title": "חיפוש ו־RAG",
+      "chapters": [
+        {
+          "number": 29,
+          "title": "Embeddings ו־Vector Databases",
+          "level": "junior"
+        },
+        {
+          "number": 30,
+          "title": "עיבוד מסמכים ו־Chunking",
+          "level": "junior"
+        },
+        {
+          "number": 31,
+          "title": "Hybrid Search ו־Reranking",
+          "level": "junior"
+        },
+        {
+          "number": 32,
+          "title": "RAG מתקדם: ציטוט מקורות, Graph RAG ו־Agentic RAG",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "title": "Agents",
+      "chapters": [
+        {
+          "number": 33,
+          "title": "לולאת Agent: תכנון, כלים ותנאי עצירה",
+          "level": "junior"
+        },
+        {
+          "number": 34,
+          "title": "MCP וחיבור למערכות",
+          "level": "junior"
+        },
+        {
+          "number": 35,
+          "title": "זיכרון, מצב ותהליכים ארוכים",
+          "level": "junior"
+        },
+        {
+          "number": 36,
+          "title": "Multi-Agent, ומתי לא צריך Agent",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "title": "Evaluation",
+      "chapters": [
+        {
+          "number": 37,
+          "title": "בניית סט בדיקה",
+          "level": "junior"
+        },
+        {
+          "number": 38,
+          "title": "מדדים ו־LLM-as-a-Judge",
+          "level": "junior"
+        },
+        {
+          "number": 39,
+          "title": "Evaluation ל־RAG ול־Agents",
+          "level": "junior"
+        },
+        {
+          "number": 40,
+          "title": "ניתוח כשלים ושיפור שיטתי",
+          "level": "junior"
+        },
+        {
+          "number": 41,
+          "title": "Evaluation ב־CI ומשוב ממשתמשים",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "title": "Production ו־MLOps",
+      "chapters": [
+        {
+          "number": 42,
+          "title": "מ־Notebook לשירות: API ו־Docker",
+          "level": "junior"
+        },
+        {
+          "number": 43,
+          "title": "ענן ו־CI/CD",
+          "level": "junior"
+        },
+        {
+          "number": 44,
+          "title": "ניטור, Logging ו־Tracing",
+          "level": "junior"
+        },
+        {
+          "number": 45,
+          "title": "Latency, עלות ועומסים",
+          "level": "junior"
+        },
+        {
+          "number": 46,
+          "title": "MLOps: גרסאות, Drift ואימון מחדש",
+          "level": "junior"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "title": "Fine-tuning ומודלים פתוחים",
+      "chapters": [
+        {
+          "number": 47,
+          "title": "מתי לעשות Fine-tuning ואיך להכין נתונים",
+          "level": "junior"
+        },
+        {
+          "number": 48,
+          "title": "LoRA ו־QLoRA",
+          "level": "junior"
+        },
+        {
+          "number": 49,
+          "title": "DPO ו־Distillation",
+          "level": "advanced"
+        },
+        {
+          "number": 50,
+          "title": "GPU, Quantization והגשת מודלים",
+          "level": "advanced"
+        },
+        {
+          "number": 51,
+          "title": "אימון מבוזר",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "title": "אבטחה ואחריות",
+      "chapters": [
+        {
+          "number": 52,
+          "title": "מודל איומים ו־Prompt Injection",
+          "level": "junior"
+        },
+        {
+          "number": 53,
+          "title": "הרשאות Agents, Sandbox ודליפת מידע",
+          "level": "advanced"
+        },
+        {
+          "number": 54,
+          "title": "Red Teaming ו־Guardrails",
+          "level": "advanced"
+        },
+        {
+          "number": 55,
+          "title": "פרטיות, הטיות, רגולציה ורישוי מודלים",
+          "level": "junior"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "title": "תחומים נוספים",
+      "chapters": [
+        {
+          "number": 56,
+          "title": "ראייה ממוחשבת ומודלים מולטימודליים",
+          "level": "advanced"
+        },
+        {
+          "number": 57,
+          "title": "דיבור ואודיו",
+          "level": "advanced"
+        },
+        {
+          "number": 58,
+          "title": "Reinforcement Learning",
+          "level": "advanced"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "title": "הכנה לעבודה",
+      "chapters": [
+        {
+          "number": 59,
+          "title": "AI System Design",
+          "level": "junior"
+        },
+        {
+          "number": 60,
+          "title": "תיק עבודות, קורות חיים וראיונות",
+          "level": "junior"
+        },
+        {
+          "number": 61,
+          "title": "ML System Design: המלצות, דירוג וזיהוי הונאות",
+          "level": "junior"
+        },
+        {
+          "number": 62,
+          "title": "ראיונות קוד: אלגוריתמים, ML מאפס ועבודה עם AI",
+          "level": "junior"
+        }
+      ]
+    }
+  ],
+  "core": [
+    0,
+    1,
+    2,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    15,
+    16,
+    20,
+    22,
+    23,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    33,
+    34,
+    35,
+    37,
+    38,
+    39,
+    40,
+    42,
+    43,
+    44,
+    45,
+    52,
+    55,
+    59,
+    60,
+    62
+  ],
+  "tracks": [
+    {
+      "id": "ai-engineer",
+      "title": "AI Engineer",
+      "chapters": [
+        32,
+        36,
+        41,
+        53,
+        54
+      ]
+    },
+    {
+      "id": "ml-engineer",
+      "title": "ML Engineer",
+      "chapters": [
+        13,
+        14,
+        17,
+        18,
+        46,
+        47,
+        48,
+        50,
+        61
+      ]
+    },
+    {
+      "id": "data-scientist",
+      "title": "Data Scientist",
+      "chapters": [
+        3,
+        4,
+        5,
+        13,
+        14,
+        61
+      ]
+    },
+    {
+      "id": "mlops",
+      "title": "MLOps ותשתיות",
+      "chapters": [
+        41,
+        46,
+        50,
+        51,
+        53
+      ]
+    },
+    {
+      "id": "model-development",
+      "title": "פיתוח מודלים",
+      "chapters": [
+        3,
+        4,
+        5,
+        17,
+        19,
+        21,
+        24,
+        49,
+        51,
+        58
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "tabular",
+      "title": "חיזוי על נתונים טבלאיים",
+      "description": "מ־SQL ומודל בסיס ועד השוואה בין עצים לרשת נוירונים.",
+      "fromChapter": 6,
+      "toChapter": 16
+    },
+    {
+      "id": "rag",
+      "title": "מערכת RAG עם Evaluation",
+      "description": "חיפוש על מסמכים, עם מדידה של כל שלב.",
+      "fromChapter": 28,
+      "toChapter": 40
+    },
+    {
+      "id": "agent",
+      "title": "Agent מאובטח עם כלים",
+      "description": "הרשאות, Sandbox והתקפות שניסיתם עליו.",
+      "fromChapter": 33,
+      "toChapter": 54
+    },
+    {
+      "id": "cloud",
+      "title": "העלאה לענן עם ניטור",
+      "description": "RAG או Agent כשירות חי, עם עלות וזמן תגובה.",
+      "fromChapter": 42,
+      "toChapter": 46
+    },
+    {
+      "id": "fine-tuning",
+      "title": "Fine-tuning והשוואה למקור",
+      "description": "האם האימון שיפר, ובכמה.",
+      "fromChapter": 47,
+      "toChapter": 50
+    }
+  ]
+}
