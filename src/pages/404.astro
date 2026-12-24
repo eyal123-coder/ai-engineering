@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+---
+
+<Base title="הדף לא נמצא" description="הדף שחיפשתם לא נמצא.">
+  <div class="wrap page">
+    <h1>הדף לא נמצא</h1>
+    <p>ייתכן שהכתובת שגויה או שהדף עבר למקום אחר.</p>
+    <a class="button button-primary" href={url('/')}>לדף הבית</a>
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-block: var(--space-6);
+  }
+</style>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<title>דף הבית האישי</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Suez+One&display=swap">
+<style>
+body{margin:0;background:#fff}
+a{color:#1b1740}a:hover{color:#1f45e0}
+:focus-visible{outline:3px solid #1f45e0;outline-offset:2px}
+</style>
+</helmet>
+<div dir="rtl" style="min-height: 100vh; background: #ffffff; color: #1b1740; font-family: Assistant, 'Open Sans', Arial, sans-serif; font-size: 17px; line-height: 1.6">
+<div style="background: #ffd02e">
+<div style="max-width: 1160px; margin: 0 auto; padding: 14px 24px 40px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; font-size: 16px; margin-bottom: 30px"><b>הנדסת בינה מלאכותית</b><span>מסלול AI Engineer, נתוני התקדמות לדוגמה</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px 60px; align-items: flex-end">
+<div style="flex: 999 1 460px; min-width: 0">
+<h1 style="font-family: 'Suez One', Assistant, serif; font-weight: 400; font-size: 46px; line-height: 1.1; margin: 0 0 12px">ממשיכים בפרק 31</h1>
+<p style="margin: 0 0 20px; font-size: 19px">Hybrid Search ו־Reranking. עצרתם בצעד 3 מתוך 6: מיזוג עם RRF.</p>
+<div aria-hidden="true" style="display: flex; gap: 5px; max-width: 460px"><span style="flex: 1; height: 12px; background: #1b1740"></span><span style="flex: 1; height: 12px; background: #1b1740"></span><span style="flex: 1; height: 12px; box-sizing: border-box; border: 2px solid #1b1740; background: #ffffff"></span><span style="flex: 1; height: 12px; box-sizing: border-box; border: 2px solid #1b1740"></span><span style="flex: 1; height: 12px; box-sizing: border-box; border: 2px solid #1b1740"></span><span style="flex: 1; height: 12px; box-sizing: border-box; border: 2px solid #1b1740"></span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<a href="Main.dc.html" style="background: #1b1740; color: #ffffff; font-weight: 700; font-size: 18px; text-decoration: none; padding: 13px 28px">להמשיך ללמוד</a>
+<a href="Practice.dc.html" style="border: 2px solid #1b1740; font-weight: 700; font-size: 18px; text-decoration: none; padding: 11px 24px">לתרגל קוד</a>
+</div>
+</div>
+</div>
+</div>
+<main style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 48px 64px; align-items: flex-start">
+<section style="flex: 999 1 520px; min-width: 0">
+<h2 style="font-family: 'Suez One', Assistant, serif; font-weight: 400; font-size: 28px; line-height: 1.15; margin: 0 0 4px">9 מתוך 43 פרקים במסלול</h2>
+<p style="margin: 0 0 18px; color: #5b5780">כל ריבוע הוא פרק. צהוב הושלם, מסגרת עבה היא הפרק הנוכחי.</p>
+<sc-for list="{{ parts }}" as="p" hint-placeholder-count="12">
+<div style="display: flex; align-items: center; gap: 16px; padding: 7px 0; border-bottom: 1px solid #e9e7f2"><span style="flex: 0 0 176px">{{ p.name }}</span><span style="flex: 1; display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ p.cells }}" as="c" hint-placeholder-count="4"><span style="width: 34px; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; background: {{ c.bg }}; border: {{ c.border }}">{{ c.n }}</span></sc-for></span></div>
+</sc-for>
+</section>
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 40px">
+<section>
+<h2 style="font-family: 'Suez One', Assistant, serif; font-weight: 400; font-size: 28px; line-height: 1.15; margin: 0 0 4px">לחזור על זה היום</h2>
+<p style="margin: 0 0 14px; color: #5b5780">{{ reviewStatus }}</p>
+<sc-if value="{{ hasCard }}" hint-placeholder-val="{{ true }}">
+<div style="background: #f4f3fa; padding: 20px 22px">
+<p style="margin: 0 0 6px; font-size: 15px; color: #5b5780">{{ card.from }}</p>
+<p style="margin: 0 0 14px; font-weight: 700; font-size: 19px; line-height: 1.4">{{ card.q }}</p>
+<sc-if value="{{ hidden }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ reveal }}" style="min-height: 44px; padding: 0 18px; font: 600 16px Assistant, 'Open Sans', sans-serif; border: 1.5px solid #1b1740; background: #ffffff; color: #1b1740; cursor: pointer">הצגת התשובה</button>
+</sc-if>
+<sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0 0 14px">{{ card.a }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{ knew }}" style="min-height: 44px; padding: 0 18px; font: 600 16px Assistant, 'Open Sans', sans-serif; border: 1.5px solid #1b1740; background: #1b1740; color: #ffffff; cursor: pointer">ידעתי</button>
+<button type="button" onClick="{{ missed }}" style="min-height: 44px; padding: 0 18px; font: 600 16px Assistant, 'Open Sans', sans-serif; border: 1.5px solid #1b1740; background: #ffffff; color: #1b1740; cursor: pointer">לא ידעתי</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</section>
+<section>
+<h2 style="font-family: 'Suez One', Assistant, serif; font-weight: 400; font-size: 28px; line-height: 1.15; margin: 0 0 10px">השבוע</h2>
+<sc-for list="{{ tasks }}" as="t" hint-placeholder-count="3">
+<label for="{{ t.id }}" style="display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #e9e7f2; cursor: pointer"><input type="checkbox" id="{{ t.id }}" checked="{{ t.done }}" onChange="{{ t.flip }}" style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: #1b1740"><span style="text-decoration: {{ t.line }}">{{ t.text }}</span></label>
+</sc-for>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  state = { i: 0, open: false, knew: 0, done: [true, false, false] };
+  renderVals() {
+    const { i, open, knew, done } = this.state;
+    const parts = [['כלי עבודה', [0, 1, 2]], ['נתונים', [6, 7, 8, 9]], ['Machine Learning', [10, 11, 12]], ['Deep Learning', [15, 16]], ['LLM מבפנים', [20, 22, 23]], ['פיתוח עם LLM', [25, 26, 27, 28]], ['חיפוש ו־RAG', [29, 30, 31, 32]], ['Agents', [33, 34, 35, 36]], ['Evaluation', [37, 38, 39, 40, 41]], ['Production', [42, 43, 44, 45]], ['אבטחה ואחריות', [52, 53, 54, 55]], ['הכנה לעבודה', [59, 60, 62]]];
+    const did = [0, 1, 2, 25, 26, 27, 28, 29, 30];
+    const cards = [
+      { from: 'פרק 27, Tool Calling', q: 'מי מריץ את הכלי: המודל או הקוד שלכם?', a: 'הקוד שלכם. המודל רק מחזיר שם של כלי וארגומנטים, ולכן שם בודקים קלט והרשאות.' },
+      { from: 'פרק 28, אמינות', q: 'למה לא לנסות שוב מיד אחרי שגיאת עומס?', a: 'ניסיונות מיידיים מגדילים את העומס. ממתינים זמן שהולך וגדל, עם תוספת אקראית ומספר ניסיונות מוגבל.' },
+      { from: 'פרק 30, Chunking', q: 'מה עלול להשתבש ב־Chunk גדול מדי?', a: 'הווקטור מערבב כמה נושאים, והטקסט עלול להיחתך באורך המרבי של המודל.' }
+    ];
+    const texts = ['שלוש שאלות Heap ו־Top-K', 'סימולציית System Design אחת בקול', 'סט בדיקה של 30 שאלות לפרויקט ה־RAG'];
+    const next = (k) => () => this.setState({ i: i + 1, open: false, knew: knew + k });
+    return {
+      parts: parts.map(([name, ns]) => ({ name, cells: ns.map((n) => ({ n, bg: did.includes(n) ? '#ffd02e' : '#ffffff', border: n === 31 ? '3px solid #1b1740' : did.includes(n) ? '1px solid #ffd02e' : '1px solid #bdb9d3' })) })),
+      hasCard: i < cards.length, card: cards[Math.min(i, cards.length - 1)],
+      reviewStatus: i < cards.length ? 'שאלה ' + (i + 1) + ' מתוך ' + cards.length : 'סיימתם להיום. ידעתם ' + knew + ' מתוך ' + cards.length + '. מה שלא ידעתם יחזור מחר.',
+      hidden: !open, open, reveal: () => this.setState({ open: true }), knew: next(1), missed: next(0),
+      tasks: texts.map((text, j) => ({ id: 'w' + j, text, done: done[j], line: done[j] ? 'line-through' : 'none', flip: () => this.setState({ done: done.map((d, x) => x === j ? !d : d) }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

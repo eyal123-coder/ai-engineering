@@ -1,0 +1,87 @@
+---
+import '@fontsource/suez-one/hebrew-400.css';
+import '@fontsource/suez-one/latin-400.css';
+import '@fontsource/assistant/hebrew-400.css';
+import '@fontsource/assistant/hebrew-600.css';
+import '@fontsource/assistant/hebrew-700.css';
+import '@fontsource/assistant/latin-400.css';
+import '@fontsource/assistant/latin-600.css';
+import '@fontsource/assistant/latin-700.css';
+import '@fontsource/source-code-pro/latin-400.css';
+import '@fontsource/source-code-pro/latin-600.css';
+import '../styles/tokens.css';
+import '../styles/global.css';
+import { url } from '../lib/url';
+
+interface Props {
+  title: string;
+  description: string;
+  /** ראש האתר בצבע --mark ובלי קו תחתון, כחלק מהראש הצהוב של הדף. */
+  markHeader?: boolean;
+}
+
+const { title, description, markHeader = false } = Astro.props;
+const siteName = 'הנדסת בינה מלאכותית';
+---
+
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title === siteName ? title : `${title} | ${siteName}`}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <a class="skip" href="#content">דילוג לתוכן</a>
+    <header class:list={{ 'on-mark': markHeader }}>
+      <div class="wrap">
+        <a class="home" href={url('/')}>{siteName}</a>
+      </div>
+    </header>
+    <main id="content" tabindex="-1">
+      <slot />
+    </main>
+  </body>
+</html>
+
+<style>
+  header {
+    border-block-end: 1px solid var(--line);
+  }
+
+  header.on-mark {
+    border-block-end: 0;
+    background: var(--mark);
+  }
+
+  .home {
+    display: inline-flex;
+    align-items: center;
+    min-height: 60px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .skip {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline-start: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .skip:not(:focus) {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  main:focus {
+    outline: none;
+  }
+</style>

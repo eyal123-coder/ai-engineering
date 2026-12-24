@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>פרק 31: חיפוש היברידי</title>
+<meta name="claude:search" content="פרק לימוד בעברית על Hybrid Search ו-Reranking במערכות RAG. הקורא בוחר שאלה, מזיז פרמטרים ורואה איך BM25, חיפוש וקטורי, RRF ו-Reranker משנים את סדר המסמכים. כולל נוסחאות, קוד Python, משימות קוד עם בדיקות אוטומטיות, סימולציית System Design עם שעון, שאלות ראיון ומשימת בית. עיצוב צהוב של מרקר עם כחול ואדום.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Suez+One&family=Source+Code+Pro:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16132e);--ink:light-dark(#1b1740,#f1effb);--soft:light-dark(#5b5780,#b3aed6);--line:light-dark(#dcd9ea,#3a3563);--mark:light-dark(#ffd02e,#2f2866);--hit:light-dark(#ffe588,#5a4a12);--bm:light-dark(#c8102e,#ff7d8c);--ve:light-dark(#1f45e0,#8fa8ff);--pill:light-dark(#fff,#1d1940);--code:light-dark(#f4f3fa,#100d24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Assistant,"Open Sans",Arial,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Suez One",Assistant,serif;font-weight:400;line-height:1.12;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,4vw,34px);margin-bottom:12px}h3{font-size:19px;line-height:1.3;margin:26px 0 6px}p{margin:0 0 14px}
+a{color:inherit;text-underline-offset:3px}:focus-visible{outline:3px solid var(--ve);outline-offset:2px}
+code,pre{font-family:"Source Code Pro",Consolas,monospace;direction:ltr;unicode-bidi:isolate}code{font-size:.9em}
+.in{max-width:1180px;margin:auto;padding-inline:max(16px,3vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--mark)}header .in{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between;padding-block:10px;font-size:15px}
+header b{font-weight:700}header details{position:relative}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+header ol{position:absolute;inset-inline-end:0;z-index:5;width:min(300px,86vw);margin:0;padding:12px 16px;list-style:none;background:var(--bg);border:1px solid var(--ink)}header li{padding:5px 0;color:var(--soft)}header li[aria-current]{color:var(--ink);font-weight:700}
+.hero{background:var(--mark);padding-block:14px 40px}.hero h1{font-size:clamp(34px,6vw,52px)}.lead{font-size:18px;max-width:62ch;margin:10px 0 22px}
+.lab{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px 36px}
+fieldset{border:0;margin:0;padding:0}legend,.ctl b{font-weight:700;padding:0}
+.qs label{display:block;margin-top:6px;cursor:pointer}.qs input{position:absolute;opacity:0}.qs span{display:flex;align-items:center;min-height:44px;padding:6px 12px;border:1.5px solid var(--ink);line-height:1.25;font-size:16px}
+.qs input:checked+span{background:var(--ink);color:var(--bg)}.qs input:focus-visible+span{outline:3px solid var(--ve);outline-offset:2px}
+.ctl{margin-top:14px;font-size:15px}.ctl label{display:grid;grid-template-columns:1fr auto;column-gap:8px;margin-top:4px}.ctl input[type=range]{grid-column:1/-1;width:100%;height:34px;accent-color:var(--ink);margin:0}.ctl output{font-weight:700;direction:ltr}
+.ctl .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--ink);flex:none}
+#flow{position:relative;height:476px}#flow svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#flow h3{position:absolute;margin:0;font-size:15px;line-height:26px;white-space:nowrap}
+#flow button{position:absolute;height:34px;padding:0 4px;font:600 14px/1 Assistant,"Open Sans",sans-serif;border:1.5px solid var(--ink);background:var(--pill);color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;transition:top .35s}
+#flow button.yes{background:var(--ink);color:var(--bg)}#flow button.off{border-style:dashed}#flow button.sel{outline:3px solid var(--ve)}
+#flow p{position:absolute;font-size:14px;line-height:1.3;margin:0}
+#doc{border-top:1.5px solid var(--ink);padding-top:10px;margin:10px 0 0;min-height:84px;font-size:16px}
+.score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 24px;margin-top:22px}.score div{border-top:4px solid var(--ink);padding-top:6px}.score h3{margin:0;font-size:16px}.score p{margin:0;font-size:15px}.score strong{font:400 30px/1.1 "Suez One",serif;display:block}
+.note{font-size:14px;margin:16px 0 0;max-width:90ch}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}.qs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.qs legend{grid-column:1/-1}.sl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px}.lab .out{order:-1}}
+@media(max-width:560px){.score{grid-template-columns:repeat(2,minmax(0,1fr))}.sl{display:block}#flow button{font-size:13px;letter-spacing:-.2px;padding:0 1px}}
+</style>
+<header><div class="in"><b>הנדסת בינה מלאכותית</b><details><summary>חלק 8: חיפוש ו־RAG</summary><ol><li>29. Embeddings ו־Vector Databases</li><li>30. עיבוד מסמכים ו־Chunking</li><li aria-current="page">31. Hybrid Search ו־Reranking</li><li>32. RAG מתקדם</li></ol></details></div></header>
+<main>
+<section class="hero"><div class="in"><h1>Hybrid Search ו־Reranking</h1>
+<p class="lead">שני מנועי חיפוש שטועים במקומות שונים, מיזוג אחד ושופט אחד. בחרו שאלה ועקבו אחרי המסמך הנכון, המסומן בצבע כהה, מהחיפוש ועד הדירוג הסופי.</p>
+<div class="lab"><div><fieldset class="qs" id="qs"><legend>שאלת המשתמש</legend></fieldset>
+<div class="ctl"><div class="sl"><label for="w"><b>משקל וקטורי</b><output id="wo"></output><input type="range" id="w" min="0" max="1" step=".1" value=".5"></label>
+<label for="k"><b>k של RRF</b><output id="ko"></output><input type="range" id="k" min="1" max="100" value="60"></label>
+<label for="n"><b>מועמדים ל־Reranker</b><output id="no"></output><input type="range" id="n" min="1" max="8" value="5"></label></div>
+<label class="ck" for="strip"><input type="checkbox" id="strip"><span>להוריד תחיליות בעברית ב־BM25</span></label></div></div>
+<div class="out"><div id="flow"></div><p id="doc" aria-live="polite"></p></div></div>
+<div class="score" id="score"></div>
+<p class="note">המספרים הם ממוצע על שש השאלות, לפי ההגדרות שבחרתם. ציוני BM25, ‏RRF והמדדים מחושבים כאן בדפדפן. כדי שהעמוד יהיה קל, הווקטורים וציוני ה־Reranker נכתבו ביד ולא הגיעו ממודל. 14 המסמכים הומצאו לצורך הפרק, ולכן המספרים מדגימים את המנגנון ולא מעידים על ביצועים אמיתיים.</p>
+</div></section>
+<style>
+.page{display:grid;grid-template-columns:210px minmax(0,1fr);gap:56px;padding-block:44px 70px}
+.side{font-size:15px}.side ul{position:sticky;top:20px;list-style:none;margin:0;padding:0}.side a{display:block;padding:6px 0;text-decoration:none;color:var(--soft)}.side a:hover{color:var(--ink);text-decoration:underline}
+article{max-width:780px}article section{margin-bottom:56px}article>section>p,li{max-width:68ch}
+bdi{white-space:nowrap}.qs bdi{white-space:normal}mark{background:var(--hit);color:inherit;padding:0 .15em}
+.meta{color:var(--soft);font-size:15px}
+.f{direction:ltr;overflow-x:auto;padding:16px;margin:16px 0;text-align:center;font-size:20px;border-block:1px solid var(--line)}
+.box{border:1.5px solid var(--ink);padding:4px 18px;margin:0 0 10px}.box summary{font-weight:700}.box p:last-child{margin-bottom:12px}
+.deep{background:var(--code);padding:4px 18px;margin:14px 0}.deep summary{font-weight:700}.deep summary::after{content:"יתרון";margin-inline-start:auto;font-size:14px;background:var(--hit);padding:0 8px}
+.scroll,pre{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px;margin:12px 0 18px}th,td{text-align:start;vertical-align:top;padding:9px 0 9px 14px;border-bottom:1px solid var(--line);line-height:1.45}th{border-color:var(--ink)}
+.cb{position:relative;margin:14px 0 20px}pre{background:var(--code);margin:0;padding:50px 16px 16px;font-size:14px;line-height:1.55;text-align:left;tab-size:4}.cb button{position:absolute;top:4px;right:8px;min-height:40px;padding:0 12px;font:600 14px Assistant,"Open Sans",sans-serif;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:20px 0}.two svg{width:100%;height:auto;display:block}.two h3{margin-top:8px}
+.bars div{margin:10px 0}.bars i{display:block;height:20px;background:var(--ve);min-width:3px}.bars .r i{background:var(--bm)}
+nav.pn{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;border-top:1.5px solid var(--ink);padding-top:16px;color:var(--soft)}
+@media(max-width:900px){.page{grid-template-columns:minmax(0,1fr);gap:20px;padding-top:20px}.side ul{position:static;display:flex;gap:20px;overflow-x:auto;padding-bottom:8px}.side a{white-space:nowrap;min-height:44px;padding:10px 0}}
+@media(max-width:560px){.two{grid-template-columns:1fr}.f{font-size:16px;padding-inline:4px}.st thead{display:none}.st tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.st td{display:block;border:0;padding:2px 0}.st td:first-child{font-weight:700}}
+</style>
+<div class="in page"><nav class="side" aria-label="בפרק הזה"><ul><li><a href="#check">בדיקה עצמית</a><li><a href="#why">למה שני חיפושים</a><li><a href="#bm25">BM25</a><li><a href="#rrf">מיזוג עם RRF</a><li><a href="#rerank">Reranking</a><li><a href="#hebrew">עברית</a><li><a href="#code">קוד</a><li><a href="#measure">מדידה</a><li><a href="#errors">טעויות נפוצות</a><li><a href="#practice">תרגול קוד</a><li><a href="#design">סימולציה</a><li><a href="#interview">שאלות ראיון</a><li><a href="#project">משימת בית</a><li><a href="#tools">כלים ומקורות</a></ul></nav>
+<article>
+<section id="check"><p class="meta">רמת ג׳וניור, עם קטעי העמקה. ידע קודם: Embeddings ו־Chunking (פרקים 29–30). עודכן: 24 בדצמבר 2026.<br>הערכת זמן: כ־40 דקות קריאה וכ־80 דקות תרגול, בלי משימת הבית.</p>
+<h2>בדיקה עצמית: אפשר לדלג?</h2><p>אם עניתם על שלוש השאלות בלי לפתוח את התשובות, עברו ישר ל<a href="#practice">תרגול</a>.</p>
+<details class="box"><summary>למה לא מחברים ציון BM25 עם Cosine Similarity?</summary><p>הם לא באותה סקאלה. ציון BM25 אינו חסום מלמעלה ותלוי בקורפוס ובשאלה, ו־Cosine נמצא בין ‎−1 ל־1. בחיבור פשוט BM25 בדרך כלל ישתלט.</p></details>
+<details class="box"><summary>למה לא מריצים Cross-Encoder על כל המסמכים?</summary><p>הוא קורא את השאלה והמסמך יחד, ולכן אי אפשר לחשב מראש. כל שאלה דורשת הרצת מודל אחת לכל מסמך.</p></details>
+<details class="box"><summary>ה־Recall לפני ה־Reranker הוא 0.7. מה התקרה אחריו?</summary><p>0.7. ה־Reranker משנה סדר, אבל לא יכול להחזיר מסמך שלא הגיע אליו.</p></details></section>
+
+<section id="why"><h2>כל חיפוש עיוור למשהו אחר</h2>
+<p><b>חיפוש מילולי</b> מחפש את המילים עצמן. הוא מצוין בקודי שגיאה, שמות ומק״טים, ונכשל כשהמשתמש והמסמך משתמשים במילים שונות. <b>חיפוש וקטורי</b> משווה משמעות. הוא מוצא ניסוחים שונים, אבל עלול לבלבל בין פריטים שנראים כמעט זהים.</p>
+<div class="scroll"><table class="st"><thead><tr><th>שאלה מהמעבדה</th><th>BM25</th><th>וקטורי</th></tr></thead><tbody>
+<tr><td>שגיאה <bdi>E-4012</bdi></td><td>מקום 1: הקוד מופיע במסמך אחד בלבד</td><td>מקום 4: כל קודי השגיאה נראים דומים</td></tr>
+<tr><td>איך מחזירים קובץ שמחקתי בטעות</td><td>לא נמצא: במסמך כתוב ״שחזור״ ו״נמחקו״</td><td>מקום 1: אותה משמעות</td></tr>
+<tr><td>לשתף תיקייה בלי הרשאת עריכה</td><td>לא נמצא</td><td>מקום 2: ״בלי״ כמעט לא משנה את הווקטור</td></tr></tbody></table></div>
+<p>מזה נבנה הצינור: <mark>שני החיפושים אוספים מועמדים, RRF ממזג, וה־Reranker מסדר</mark>. שני השלבים הראשונים אחראים על Recall, והאחרון על Precision בראש הרשימה.</p></section>
+
+<section id="bm25"><h2>BM25: כמה המילה נדירה, וכמה היא חוזרת</h2>
+<div class="f"><math display="block"><mi>BM25</mi><mo stretchy="false">(</mo><mi>q</mi><mo>,</mo><mi>d</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><mi>q</mi></mrow></munder><mi>idf</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>·</mo><mfrac><mrow><mi>tf</mi><mo>·</mo><mo>(</mo><msub><mi>k</mi><mn>1</mn></msub><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mrow><mi>tf</mi><mo>+</mo><msub><mi>k</mi><mn>1</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>b</mi><mo>+</mo><mi>b</mi><mo>·</mo><mfrac><mrow><mo>|</mo><mi>d</mi><mo>|</mo></mrow><mi>avg</mi></mfrac><mo>)</mo></mrow></mfrac></math></div>
+<ul><li><b>idf:</b> מילה נדירה בקורפוס שווה יותר.</li><li><b>tf עם <bdi>k₁</bdi>:</b> חזרה על מילה עוזרת, אבל פחות ופחות. ערך מקובל: 1.2.</li><li><b>b:</b> כמה להעניש מסמך ארוך. ערך מקובל: 0.75.</li></ul>
+<h3>דוגמה מספרית</h3><p>המונח <bdi>E-4012</bdi> מופיע במסמך אחד מתוך 14, פעמיים באותו מסמך:</p>
+<div class="f" style="font-size:16px">idf = ln(1 + (14 − 1 + 0.5) / (1 + 0.5)) = ln(10) ≈ 2.303<br>BM25 = 2.303 · (2 · 2.2) / (2 + 1.2 · (0.25 + 0.75 · 12 / 12.14)) ≈ 3.18</div>
+<p>במסמך יש 12 מילים והממוצע הוא 12.14. המילה ״שגיאה״ לא תרמה דבר, כי במסמך כתוב ״השגיאה״. נחזור לזה ב<a href="#hebrew">קטע על עברית</a>.</p></section>
+
+<section id="rrf"><h2>RRF: ממזגים מקומות, לא ציונים</h2>
+<p>Reciprocal Rank Fusion מתעלם מהציון ומסתכל רק על המקום של המסמך בכל רשימה. לכן אין צורך לנרמל.</p>
+<div class="f"><math display="block"><mi>RRF</mi><mo stretchy="false">(</mo><mi>d</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mfrac><msub><mi>w</mi><mi>i</mi></msub><mrow><mi>k</mi><mo>+</mo><msub><mi>rank</mi><mi>i</mi></msub><mo>(</mo><mi>d</mi><mo>)</mo></mrow></mfrac></math></div>
+<p>בשאלה על <bdi>E-4012</bdi>, עם <bdi>k=60</bdi> ומשקלים שווים:</p>
+<div class="scroll"><table><thead><tr><th>מסמך</th><th>BM25</th><th>וקטורי</th><th>ציון RRF</th></tr></thead><tbody><tr><td><bdi>E-4012</bdi></td><td>1</td><td>4</td><td><bdi>1/61 + 1/64 = 0.0320</bdi></td></tr><tr><td><bdi>E-4120</bdi></td><td>אין</td><td>1</td><td><bdi>1/61 = 0.0164</bdi></td></tr></tbody></table></div>
+<p>מסמך ששתי השיטות מצאו גובר על מסמך שרק אחת מהן שמה ראשון. זו ההנחה מאחורי RRF: <mark>הסכמה בין שיטות שונות היא סימן לרלוונטיות</mark>.</p>
+<p>זו גם החולשה שלו. בחרו במעבדה את השאלה ״איך מחזירים קובץ״: ״מחיקה לצמיתות״ נמצא בשתי הרשימות, ולכן עוקף את המסמך הנכון.</p>
+<details class="deep"><summary>מה k עושה, ומתי עדיף שילוב ציונים</summary>
+<p>k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <bdi>k=1</bdi>, מקום 1 שווה 1/2 ומקום 2 שווה 1/3, כלומר פי 1.5. עם <bdi>k=60</bdi> היחס הוא 62/61, כמעט שוויון, ולכן ההסכמה בין הרשימות חשובה יותר מהמקום המדויק.</p>
+<p>הערך 60 מגיע מהמאמר המקורי ואינו חוק. ב<a href="https://www.elastic.co/search-labs/blog/improving-information-retrieval-elastic-stack-hybrid">ניסוי של Elastic</a> יצא דווקא <bdi>k=20</bdi>, אבל הפער בין ההגדרה הטובה לגרועה היה כ־5% בלבד.</p>
+<p>החלופה היא לנרמל את הציונים ולחבר אותם עם משקל α. באותו ניסוי זה עקף את RRF אחרי כיול על כ־40 שאלות מתויגות, אבל המשקל הטוב השתנה בין מאגרים. כלל עבודה: בלי תיוג, RRF. עם סט בדיקה מייצג, כדאי להשוות.</p></details></section>
+
+<section id="rerank"><h2>Reranking: שופט יקר לרשימה קצרה</h2>
+<div class="two"><div><svg viewBox="0 0 300 170" role="img" aria-label="Bi-Encoder: שאלה ומסמך עוברים בנפרד ומושווים בסוף"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M75 44v18M225 44v18M75 100v14q0 16 40 20M225 100v14q0 16-40 20"/><rect x="25" y="8" width="100" height="36"/><rect x="175" y="8" width="100" height="36"/></g><g fill="var(--ve)"><rect x="25" y="62" width="100" height="38"/><rect x="175" y="62" width="100" height="38"/></g><g text-anchor="middle" font-size="16" font-weight="600" fill="currentColor"><text x="225" y="32">שאלה</text><text x="75" y="32">מסמך</text><text x="150" y="142">Cosine</text><g fill="var(--bg)"><text x="75" y="87">מודל</text><text x="225" y="87">מודל</text></g></g></svg><h3>Bi-Encoder</h3><p>כל טקסט הופך לווקטור לבד. את המסמכים מחשבים פעם אחת מראש, ולכן החיפוש מהיר. השאלה והמסמך לא ״רואים״ זה את זה.</p></div>
+<div><svg viewBox="0 0 300 170" role="img" aria-label="Cross-Encoder: שאלה ומסמך נכנסים יחד למודל אחד"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M75 44v18M225 44v18M150 100v22"/><rect x="25" y="8" width="100" height="36"/><rect x="175" y="8" width="100" height="36"/></g><rect x="25" y="62" width="250" height="38" fill="var(--bm)"/><g text-anchor="middle" font-size="16" font-weight="600" fill="currentColor"><text x="225" y="32">שאלה</text><text x="75" y="32">מסמך</text><text x="150" y="142">ציון רלוונטיות</text><text x="150" y="87" fill="var(--bg)">מודל אחד</text></g></svg><h3>Cross-Encoder</h3><p>השאלה והמסמך נכנסים יחד, וכל מילה יכולה להשפיע על כל מילה. כך מילה כמו ״בלי״ יכולה לשנות את הציון. אי אפשר לחשב מראש.</p></div></div>
+<h3>למה רק על רשימה קצרה</h3><p>נניח שהרצה אחת לוקחת 4 אלפיות שנייה, בלי Batch:</p>
+<div class="bars"><div>50 מועמדים: 0.2 שניות<i style="width:.3%"></i></div><div class="r">מיליון מסמכים: כ־67 דקות לשאלה אחת<i style="width:100%"></i></div></div>
+<p>ההשהיה גדלה עם מספר המועמדים, וה־Recall חסום על ידו. לכן בוחרים את N במדידה: מגדילים עד שה־Recall@N מפסיק לעלות או עד שנגמר תקציב הזמן. הורידו במעבדה את המועמדים ל־1 וראו איך ה־Reranker מאבד השפעה.</p>
+<details class="deep"><summary>בין שני הקצוות: Late Interaction ו־LLM Reranker</summary><p><a href="https://arxiv.org/abs/2004.12832">ColBERT</a> שומר וקטור לכל Token במקום אחד למסמך. לכל Token בשאלה לוקחים את ההתאמה הטובה ביותר במסמך, ומסכמים. זה מדויק יותר מ־Bi-Encoder וניתן לחישוב מראש, במחיר אינדקס גדול בהרבה.</p><p>אפשר גם לבקש מ־LLM לדרג מועמדים. זה גמיש ומקבל הוראות, אבל יקר ואיטי יותר, והתוצאה עלולה להשתנות לפי סדר המועמדים. בודקים את זה על ידי ערבוב הסדר והרצה חוזרת.</p></details></section>
+
+<section id="hebrew"><h2>בעברית, BM25 צריך עזרה</h2>
+<p>בעברית תחיליות נדבקות למילה: ״השגיאה״, ״ובשגיאה״ ו״שגיאה״ הן שלוש מילים שונות עבור BM25. גם השורש מתחבא: ״מסתנכרנים״ ו״סנכרון״ לא חולקים אף Token.</p>
+<p>הפעילו במעבדה ״להוריד תחיליות״. בשאלה על <bdi>E-4012</bdi> נוספו גם מסמכי שגיאה אחרים, כי ״השגיאה״ התפצלה ל״שגיאה״. המדדים הממוצעים לא השתפרו, ו״מסתנכרנים״ עדיין לא נמצאת. <mark>חיתוך אותיות פשוט מוסיף גם התאמות וגם רעש</mark>, למשל ״שלום״ שהופכת ל״לום״.</p>
+<ul><li><b>נקודת פתיחה טובה:</b> BM25 פשוט, יחד עם מודל Embeddings רב־לשוני שמכסה את ההטיות.</li><li><b>שיפור:</b> מנתח מורפולוגי שמחזיר את צורת הבסיס, באינדקס וגם בשאלה.</li><li><b>תמיד:</b> סט בדיקה בעברית. תוצאות של מודל באנגלית לא מבטיחות דבר על עברית.</li></ul></section>
+
+<section id="code"><h2>הקוד המלא, בלי Framework</h2>
+<p>קודם החיפוש המילולי והמיזוג, ב־Python רגיל:</p>
+<div class="cb"><pre><code id="c1">import math
+import re
+from collections import Counter, defaultdict
+
+TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*|[א-ת]+")
+
+def tokenize(text):
+    return TOKEN.findall(text.lower())
+
+class BM25:
+    def __init__(self, docs, k1=1.2, b=0.75):
+        self.k1, self.b = k1, b
+        self.tf = [Counter(tokenize(d)) for d in docs]
+        self.length = [sum(c.values()) for c in self.tf]
+        self.avg = sum(self.length) / len(docs)
+        df = Counter(t for c in self.tf for t in c)
+        self.idf = {t: math.log(1 + (len(docs) - n + 0.5) / (n + 0.5))
+                    for t, n in df.items()}
+
+    def score(self, query, i):
+        norm = self.k1 * (1 - self.b + self.b * self.length[i] / self.avg)
+        total = 0.0
+        for t in set(tokenize(query)):
+            tf = self.tf[i][t]
+            if tf:
+                total += self.idf[t] * tf * (self.k1 + 1) / (tf + norm)
+        return total
+
+    def search(self, query, top_k=50):
+        scores = [(self.score(query, i), i) for i in range(len(self.tf))]
+        hits = sorted((s for s in scores if s[0] > 0), key=lambda s: (-s[0], s[1]))
+        return [i for _, i in hits[:top_k]]
+
+def rrf(rankings, k=60, weights=None):
+    weights = weights or [1.0] * len(rankings)
+    scores = defaultdict(float)
+    for ranking, w in zip(rankings, weights):
+        for rank, doc_id in enumerate(ranking, start=1):
+            scores[doc_id] += w / (k + rank)
+    return sorted(scores, key=lambda d: (-scores[d], d))</code></pre></div>
+<p>עכשיו שני המודלים. שניהם פתוחים ורצים מקומית בחינם, אחרי הורדה גדולה בהרצה הראשונה:</p>
+<div class="cb"><pre><code id="c2">import numpy as np
+from sentence_transformers import CrossEncoder, SentenceTransformer
+
+class HybridSearch:
+    def __init__(self, docs):
+        self.docs = docs
+        self.bm25 = BM25(docs)
+        self.encoder = SentenceTransformer("BAAI/bge-m3")
+        self.reranker = CrossEncoder("BAAI/bge-reranker-v2-m3")
+        self.vectors = self.encoder.encode(docs, normalize_embeddings=True)
+
+    def dense(self, query, top_k=50):
+        q = self.encoder.encode([query], normalize_embeddings=True)[0]
+        return np.argsort(-(self.vectors @ q))[:top_k].tolist()
+
+    def search(self, query, candidates=50, top_k=5):
+        fused = rrf([self.bm25.search(query), self.dense(query)])[:candidates]
+        scores = self.reranker.predict([(query, self.docs[i]) for i in fused])
+        order = np.argsort(-np.asarray(scores))[:top_k]
+        return [fused[i] for i in order]</code></pre></div>
+<p class="meta">קטע המדידה והקטע הראשון הורצו ונתנו את אותם מספרים כמו המעבדה. בקטע המודלים נבדקה הלוגיקה עם מודלים מדומים. המודלים האמיתיים עוד לא הורצו לצורך הפרק.</p></section>
+
+<section id="measure"><h2>מודדים כל שלב בנפרד</h2>
+<p><b>Recall@k</b> שואל אם המסמך הנכון נמצא בין k הראשונים. <b>MRR</b> הוא ממוצע של אחד חלקי המקום שלו: מקום 1 שווה 1, מקום 2 שווה 0.5.</p>
+<div class="cb"><pre><code id="c3">def evaluate(search, dataset, k=3):
+    recall = mrr = 0.0
+    for query, relevant in dataset:
+        results = search(query)
+        if relevant in results[:k]:
+            recall += 1
+        if relevant in results:
+            mrr += 1 / (results.index(relevant) + 1)
+    return recall / len(dataset), mrr / len(dataset)</code></pre></div>
+<p>בברירת המחדל של המעבדה, המעבר מחיפוש וקטורי ל־RRF מעלה את Recall@3 מ־0.83 ל־1.00, אבל את ה־MRR רק מ־0.79 ל־0.81. המיזוג הביא את המסמכים, לא סידר אותם. ה־Reranker הוא שמעלה את ה־MRR ל־1.00. <mark>אם מודדים רק את הסוף, לא יודעים איזה שלב לתקן</mark>.</p>
+<p>בסט אמיתי צריך עשרות שאלות לפחות, עם מיקס של קודים, ניסוחים חופשיים ושאלות בלי תשובה. על שש שאלות, שינוי בשאלה אחת מזיז את Recall ב־0.17.</p></section>
+
+<section id="errors"><h2>טעויות נפוצות</h2><div class="scroll"><table class="st"><thead><tr><th>מה רואים</th><th>למה</th><th>מה עושים</th></tr></thead><tbody>
+<tr><td>המשקל הווקטורי לא משפיע</td><td>חיברו ציונים גולמיים ו־BM25 השתלט</td><td>RRF, או נרמול לפני החיבור</td></tr>
+<tr><td>Reranker טוב לא משפר</td><td>המסמך הנכון לא הגיע אליו</td><td>לבדוק Recall@N לפני ה־Reranker</td></tr>
+<tr><td>קטעים ארוכים מקבלים ציון נמוך</td><td>הטקסט נחתך באורך המרבי של המודל</td><td>למדוד Tokens ולהקטין Chunks</td></tr>
+<tr><td>מונחים מדויקים לא נמצאים</td><td>האינדקס והשאלה עברו Tokenization שונה</td><td>אותה פונקציה בשני הצדדים</td></tr>
+<tr><td>מעט תוצאות, או מסמך אסור</td><td>סינון הרשאות אחרי החיפוש, או בכלל לא</td><td>לסנן לפי הרשאה בתוך שני החיפושים, לפני המיזוג</td></tr></tbody></table></div></section>
+
+<style>
+.task{border-top:1.5px solid var(--ink);padding-top:14px;margin:26px 0 34px}.task h3{margin-top:0}.task textarea{display:block;width:100%;direction:ltr;text-align:left;font:14px/1.55 "Source Code Pro",Consolas,monospace;font-size:16px;background:var(--code);color:var(--ink);border:1.5px solid var(--ink);padding:14px;resize:vertical;white-space:pre;overflow:auto;tab-size:4;border-radius:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;align-items:center}.btn{min-height:44px;padding:0 16px;font:600 16px Assistant,"Open Sans",sans-serif;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}.btn.go{background:var(--ink);color:var(--bg)}.btn:disabled{opacity:.55;cursor:default}
+.res{list-style:none;padding:0;margin:8px 0}.res li{padding:6px 0;border-bottom:1px solid var(--line);max-width:none}.res b{display:inline-block;min-width:4.2em}.res .ok b{color:var(--ve)}.res .no b{color:var(--bm)}.res code{display:block;overflow-x:auto;white-space:pre;font-size:14px}
+#clock{font:400 38px/1 "Suez One",serif;direction:ltr;min-width:3.2em}.rub label{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.rub input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--ink)}
+</style>
+<section id="practice"><h2>תרגול: כותבים, בודקים, מתקנים</h2>
+<p>כתבו בלי עזרה מ־AI, כמו בסבב קוד רגיל. ההרצה הראשונה מורידה Python לדפדפן ויכולה לקחת חצי דקה. הקוד נשמר בדפדפן הזה בלבד.</p>
+<div class="task" data-t="fuse"><h3>משימה 1: שילוב ציונים עם α (15 דקות)</h3>
+<p>נתונים שני מילונים של מסמך וציון. נרמלו כל מילון ל־0 עד 1 עם Min-Max, והחזירו רשימת מסמכים ממוינת לפי <bdi>alpha · dense + (1 − alpha) · bm25</bdi>. מסמך שחסר באחד המילונים מקבל בו 0. אם כל הציונים במילון שווים, כולם מקבלים 1. בשוויון ממיינים לפי שם המסמך.</p>
+<textarea id="code-fuse" rows="7" spellcheck="false" autocapitalize="off" aria-label="קוד למשימה 1">def fuse_scores(bm25, dense, alpha=0.5):
+    # {"a": 7.1, "b": 2.0, "d": 1.0}, {"b": 0.8, "c": 0.3} -> ["b", "a", "c", "d"]
+    pass
+</textarea></div>
+<div class="task" data-t="debug"><h3>משימה 2: לתקן קוד שעוזר AI כתב (15 דקות)</h3>
+<p>הפונקציה צריכה לסנן מסמכים אסורים, לחשב RRF לפי המקום ברשימות המסוננות, ולהחזיר עד <bdi>top_k</bdi> מסמכים מהטוב לחלש. הקוד רץ בלי שגיאה, אבל יש בו ארבעה באגים. לפני התיקון, אמרו בקול מה כל באג היה גורם למשתמש.</p>
+<textarea id="code-debug" rows="9" spellcheck="false" autocapitalize="off" aria-label="קוד למשימה 2">def hybrid_search(bm25, dense, allowed, top_k=3, k=60):
+    scores = {}
+    for ranking in (bm25[:top_k], dense[:top_k]):
+        for rank, doc in enumerate(ranking, start=1):
+            scores[doc] = 1 / (k + rank)
+    order = sorted(scores, key=scores.get)
+    return [d for d in order[:top_k] if d in allowed]
+</textarea></div>
+<div class="task" data-t="ndcg"><h3>משימה 3: ‏NDCG@k מאפס (15 דקות)</h3>
+<p>MRR מכיר רק מסמך נכון אחד. NDCG מתאים כשיש דרגות רלוונטיות. חשבו <bdi>DCG = Σ rel / log2(rank + 1)</bdi> על k התוצאות הראשונות, וחלקו ב־DCG של הסדר הטוב ביותר האפשרי. מסמך שלא מופיע ב־<bdi>relevance</bdi> שווה 0. אם אין אף מסמך רלוונטי, החזירו 0.</p>
+<textarea id="code-ndcg" rows="7" spellcheck="false" autocapitalize="off" aria-label="קוד למשימה 3">import math
+
+def ndcg_at_k(results, relevance, k):
+    # ["a", "b"], {"a": 1, "b": 3}, 2 -> 0.797
+    pass
+</textarea></div>
+<h3>האלגוריתמים שמתחברים לפרק: Heap ו־Top-K</h3>
+<p>מנוע חיפוש לא ממיין מיליון ציונים כדי להחזיר עשרה. פתרו ב־LeetCode, והסבירו למה Heap בגודל k עולה <bdi>O(n log k)</bdi>:</p>
+<ul><li>215, ‏Kth Largest Element in an Array</li><li>347, ‏Top K Frequent Elements</li><li>23, ‏Merge k Sorted Lists: אותו רעיון כמו איחוד תוצאות מכמה שרתי חיפוש</li></ul></section>
+
+<section id="design"><h2>סימולציה: סבב System Design</h2>
+<p><b>השאלה:</b> ״תכננו חיפוש פנימי לחברה עם 10 מיליון מסמכים בעברית ובאנגלית. לכל עובד יש הרשאות אחרות. התשובה צריכה לחזור בתוך חצי שנייה.״</p>
+<p>הפעילו את השעון, דברו בקול וציירו על דף. אפשר גם להקליט את עצמכם.</p>
+<div class="row"><span id="clock" role="timer">35:00</span><button type="button" class="btn go" id="go">התחלה</button><button type="button" class="btn" id="zero">איפוס</button></div>
+<details class="box rub"><summary>המחוון: פתחו רק אחרי שסיימתם</summary>
+<label for="r1"><input type="checkbox" id="r1"><span><b>שאלתי לפני שתכננתי:</b> כמה שאלות בשנייה, כל כמה זמן מסמכים משתנים, מה נחשב תשובה טובה.</span></label>
+<label for="r2"><input type="checkbox" id="r2"><span><b>הרשאות בתוך החיפוש:</b> הסינון קורה לפני המיזוג, והסברתי מה קורה כשהרשאה מתבטלת.</span></label>
+<label for="r3"><input type="checkbox" id="r3"><span><b>תקציב זמן במספרים:</b> חילקתי 500 אלפיות שנייה בין Embedding, חיפוש, Reranker ורשת.</span></label>
+<label for="r4"><input type="checkbox" id="r4"><span><b>גודל האינדקס:</b> הערכתי זיכרון. למשל, 10 מיליון וקטורים של 1,024 מספרי float32 הם כ־41GB, עוד לפני חלוקה ל־Chunks.</span></label>
+<label for="r5"><input type="checkbox" id="r5"><span><b>עברית:</b> התייחסתי לתחיליות ולמודל רב־לשוני.</span></label>
+<label for="r6"><input type="checkbox" id="r6"><span><b>מדידה:</b> סט בדיקה, Recall לכל שלב ומדד משתמשים אחרי העלייה לאוויר.</span></label>
+<label for="r7"><input type="checkbox" id="r7"><span><b>כשלים:</b> מה המשתמש מקבל כשה־Reranker איטי או נופל.</span></label>
+<label for="r8"><input type="checkbox" id="r8"><span><b>ויתורים:</b> הצגתי חלופה אחת לפחות ואמרתי למה לא בחרתי בה.</span></label>
+<p id="rs" aria-live="polite" style="margin-top:14px"></p></details></section>
+
+<section id="interview"><h2>שאלות ראיון</h2><p>ענו בקול לפני שפותחים.</p>
+<details class="box"><summary>מתי לא הייתם מוסיפים Hybrid Search?</summary><p>כשהמדידה מראה שחיפוש אחד מספיק. חיפוש נוסף הוא עוד אינדקס לתחזק ועוד מקום לתקלות. בקורפוס קטן מאוד אפשר לפעמים לתת ל־LLM את כל המסמכים.</p></details>
+<details class="box"><summary>ה־RAG עונה לא נכון. איך תדעו אם הבעיה בחיפוש?</summary><p>בודקים אם הקטע הנכון הגיע ל־Prompt. אם לא, הולכים אחורה: Recall אחרי ה־Reranker, אחרי המיזוג ובכל חיפוש. אם הגיע והתשובה שגויה, הבעיה ב־Prompt או במודל.</p></details>
+<details class="box"><summary>ה־Reranker הוסיף 400 אלפיות שנייה. מה עושים?</summary><p>קודם מודדים את Recall@N ומקטינים N אם אפשר. אחר כך Batch, קיצור קטעים, מודל קטן יותר, Quantization או GPU. אפשר גם לדלג על הדירוג בשאלות של קוד מדויק. אחרי כל שינוי מודדים איכות מחדש.</p></details>
+<details class="deep"><summary>למה RRF יכול להוריד את איכות החיפוש הטוב?</summary><p>המשקל שווה גם כשרשימה אחת חלשה. מסמך בינוני שמופיע בשתי הרשימות יכול לעקוף מסמך מצוין שמופיע רק באחת. פתרונות: משקל לכל רשימה, סינון תוצאות חלשות לפני המיזוג, ו־Reranker אחריו.</p></details>
+<details class="deep"><summary>איך תוכיחו ששיפור של 2% הוא אמיתי?</summary><p>משווים את שתי הגרסאות על אותן שאלות, ומחשבים Paired Bootstrap: דוגמים שאלות עם החזרה, מחשבים את ההפרש בכל פעם ובודקים אם רווח הסמך כולל אפס. בנוסף עוברים ידנית על השאלות שהשתנו.</p></details></section>
+
+<section id="project"><h2>משימת בית: חיפוש על המסמכים שלכם</h2>
+<p>זה השלב השני בפרויקט ה־RAG, בפורמט של משימת בית מראיון. הקציבו 6 שעות, כולל ה־README. אין כאן פתרון, כדי שתוכלו להסביר כל החלטה שקיבלתם.</p>
+<h3>דרישות</h3><ol><li>לפחות 50 קטעים מתחום שאתם מכירים.</li><li>30 שאלות עם הקטע הנכון: 10 עם מונח מדויק, 15 בניסוח חופשי ו־5 בלי תשובה.</li><li>טבלה של Recall@5 ו־MRR לארבע גרסאות: BM25, וקטורי, RRF ו־RRF עם Reranker.</li><li>זמן תגובה חציוני ואחוזון 95 לכל גרסה.</li><li>ניתוח של שלוש שאלות שנכשלו: באיזה שלב ולמה.</li><li>בדיקות אוטומטיות ופקודה אחת שמריצה הכול.</li></ol><h3>אחרי ההגשה: ההגנה</h3><p>ענו בקול, בשתי דקות לכל שאלה: למה בחרתם ב־N הזה? מה היה נשבר עם פי 100 מסמכים? מה הייתם עושים עם יום נוסף?</p>
+<details class="box"><summary>רמז 1: מאיפה להתחיל</summary><p>כתבו את השאלות לפני שאתם מריצים חיפוש כלשהו. אחרת תכתבו בלי לשים לב שאלות שהמערכת כבר יודעת לענות עליהן.</p></details>
+<details class="box"><summary>רמז 2: שאלות בלי תשובה</summary><p>Recall לא מוגדר עבורן. חשבו עליהן בנפרד: איזה ציון Reranker מתחת לסף אמור להחזיר ״לא נמצא״?</p></details>
+<details class="box"><summary>רמז 3: מה להראות ב־README</summary><p>פתחו בטבלת התוצאות ובכישלון אחד שהבנתם, ורק אחר כך בהוראות ההתקנה.</p></details></section>
+
+<section id="tools"><h2>כלים ומקורות</h2><p>העקרונות למעלה יציבים. הקטע הזה מתיישן מהר, ונכון לדצמבר 2026.</p>
+<ul><li><a href="https://huggingface.co/BAAI/bge-reranker-v2-m3">bge-reranker-v2-m3</a>: ‏Reranker פתוח ורב־לשוני. בדקו אותו על עברית לפני שבוחרים.</li><li><a href="https://sbert.net/examples/applications/retrieve_rerank">Sentence Transformers, ‏Retrieve &amp; Re-Rank</a>: הדוגמה הרשמית לצינור הזה.</li><li><a href="https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf">Cormack, Clarke, Büttcher (2009)</a>: המאמר המקורי על RRF, שני עמודים.</li><li><a href="https://www.elastic.co/search-labs/blog/improving-information-retrieval-elastic-stack-hybrid">Elastic על Hybrid Retrieval</a>: ניסויים על k ועל שילוב ציונים.</li></ul></section>
+<nav class="pn" aria-label="פרקים סמוכים"><a href="https://claude.ai/artifact/HmN84eR21MWwsEEQxPSjm4">לתוכן העניינים המלא</a><span>הקודם: עיבוד מסמכים ו־Chunking (טרם נכתב)</span><span>הבא: RAG מתקדם (טרם נכתב)</span></nav>
+</article></div></main>
+<script>{
+const DOCS=[
+["קוד E-4012","השגיאה E-4012 מופיעה כשפג תוקף ההתחברות. יש להתנתק ולהיכנס מחדש.",[0,0,0,0,5,0,6,0]],
+["קוד E-4021","השגיאה E-4021 מופיעה כשהקובץ גדול מהמותר בחבילה.",[0,1,0,0,1,4,7,0]],
+["סל המיחזור","פריטים שנמחקו נשמרים 30 יום בסל המיחזור. לשחזור בוחרים פריט ולוחצים על שחזור.",[9,0,0,0,0,1,0,0]],
+["מחיקה לצמיתות","איך מוחקים קובץ בלי להשאיר עותק. אחרי המחיקה אי אפשר להתחרט.",[7,0,0,0,2,2,0,0]],
+["סנכרון נתקע","אם סנכרון של קובץ נתקע, בדקו את החיבור לרשת והפעילו מחדש את היישום.",[0,8,0,0,0,0,4,1]],
+["סנכרון סלקטיבי","אפשר לבחור אילו תיקיות יישמרו במחשב ואילו יישארו רק בענן.",[0,7,0,0,0,5,0,0]],
+["שיתוף לצפייה","כדי שהמוזמנים יראו את התוכן ולא ישנו אותו, בחרו בתפקיד צופה.",[0,0,8,0,2,0,0,0]],
+["שיתוף לעריכה","כדי לשתף תיקייה עם הרשאת עריכה, לחצו על שיתוף ובחרו בתפקיד עורך.",[0,0,9,0,1,0,0,0]],
+["החזר כספי","בחיוב כפול פונים לתמיכה בתוך 14 יום, ואנחנו מחזירים את הסכום.",[1,0,0,8,0,0,1,0]],
+["ביטול מנוי","ביטול מנוי נכנס לתוקף בסוף תקופת החיוב.",[1,0,0,8,1,0,0,0]],
+["אימות דו־שלבי","בכל כניסה תתבקשו להזין קוד שנשלח לטלפון.",[0,0,0,0,8,0,0,4]],
+["שינוי סיסמה","כדי לשנות סיסמה, פתחו את הגדרות החשבון ובחרו באבטחה.",[0,0,0,0,9,0,0,0]],
+["קוד E-4090","השגיאה E-4090 מופיעה כששני אנשים שמרו את אותו קובץ יחד.",[0,2,1,0,0,0,7,0]],
+["קוד E-4120","השגיאה E-4120 מופיעה כשהשרת עמוס. נסו שוב בעוד כמה דקות.",[0,1,0,0,0,0,8,0]]];
+const QS=[
+["שגיאה E-4012",1,[0,1,0,0,1,1,7,0],{1:.98,2:.12,13:.1,14:.09}],
+["איך מחזירים קובץ שמחקתי בטעות",3,[8,0,0,1,0,1,1,0],{3:.95,4:.21,9:.04}],
+["הקבצים לא מסתנכרנים",5,[0,8,0,0,0,1,3,0],{5:.93,6:.35,2:.1}],
+["לשתף תיקייה בלי הרשאת עריכה",7,[0,0,9,0,1,0,0,0],{7:.91,8:.42,6:.06}],
+["ביטול חיוב כפול",9,[0,0,0,9,0,0,1,0],{9:.94,10:.38}],
+["כניסה עם קוד לטלפון",11,[0,0,0,0,7,0,1,4],{11:.97,12:.2,1:.15}]];
+const tok=(s,strip)=>(s.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*|[א-ת]+/g)||[]).flatMap(t=>strip&&/^[והבלמשכ][א-ת]{3,}$/.test(t)?[t,t.slice(1)]:[t]);
+function bm25(q,docs,k1=1.2,b=.75){
+  const N=docs.length,avg=docs.reduce((a,d)=>a+d.length,0)/N;
+  return docs.map(d=>[...new Set(q)].reduce((s,t)=>{
+    const tf=d.filter(x=>x===t).length;if(!tf)return s;
+    const n=docs.filter(x=>x.includes(t)).length,idf=Math.log(1+(N-n+.5)/(n+.5));
+    return s+idf*tf*(k1+1)/(tf+k1*(1-b+b*d.length/avg));},0));}
+const cos=(a,b)=>{const d=(x,y)=>x.reduce((s,v,i)=>s+v*y[i],0);return d(a,b)/Math.sqrt(d(a,a)*d(b,b));};
+const order=(s,min)=>s.map((v,i)=>[i+1,v]).filter(x=>x[1]>min).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(x=>x[0]);
+function rrf(lists,k,w){const s={};lists.forEach((l,j)=>l.forEach((d,i)=>s[d]=(s[d]||0)+w[j]/(k+i+1)));
+  return Object.keys(s).map(Number).sort((a,b)=>s[b]-s[a]||a-b);}
+function run(qi,o){const [q,,v,r]=QS[qi],D=DOCS.map(d=>tok(d[0]+' '+d[1],o.strip));
+  const L=order(bm25(tok(q,o.strip),D),0),V=order(DOCS.map(d=>cos(v,d[2])),.3).slice(0,8);
+  const F=rrf([L,V],o.k,[1-o.w,o.w].map(x=>x*2)).filter(d=>(o.w<1||V.includes(d))&&(o.w>0||L.includes(d)));
+  const top=F.slice(0,o.n).sort((a,b)=>(r[b]||.02)-(r[a]||.02));
+  return [L,V,F,[...top,...F.slice(o.n)]];}
+const rr=(l,d)=>l.includes(d)?1/(l.indexOf(d)+1):0;
+const $=i=>document.getElementById(i),NS=['BM25','וקטורי','RRF','Reranker'];let sel=null;
+$('qs').insertAdjacentHTML('beforeend',QS.map((q,i)=>`<label><input type="radio" name="q" id="q${i}" value="${i}"${i?'':' checked'}><span><bdi>${q[0]}</bdi></span></label>`).join(''));
+const opt=()=>({w:+$('w').value,k:+$('k').value,n:+$('n').value,strip:$('strip').checked});
+const qi=()=>+document.querySelector('[name=q]:checked').value;
+function draw(){
+  const o=opt(),i=qi(),rel=QS[i][1],R=run(i,o),box=$('flow'),wd=box.clientWidth,cw=Math.min(176,(wd-44)/3),H=44,Y0=30,Y1=258;
+  $('wo').value=o.w.toFixed(1);$('ko').value=o.k;$('no').value=o.n;
+  const X=[wd-cw,wd-cw,(wd-cw)/2,0],top=[Y0,Y1,Y0,Y0],step=[40,40,H,H],max=[5,5,9,9],P={};let h='',s='';
+  R.forEach((l,j)=>{h+=`<h3 style="left:${X[j]}px;width:${cw}px;top:${top[j]-28}px;color:var(--${['bm','ve','ink','ink'][j]})">${NS[j]}</h3>`;
+    l.slice(0,max[j]).forEach((d,r)=>{const y=top[j]+r*step[j];P[j+'_'+d]=y+17;
+      h+=`<button type="button" data-d="${d}" id="b${j}_${d}" class="${d===rel?'yes ':''}${j===3&&r>=o.n?'off ':''}${d===sel?'sel':''}" style="left:${X[j]}px;width:${cw}px;top:${y}px" aria-label="${NS[j]}, מקום ${r+1}: ${DOCS[d-1][0]}"><bdi>${DOCS[d-1][0]}</bdi></button>`;});
+    if(!l.length)h+=`<p style="left:${X[j]}px;width:${cw}px;top:${top[j]+4}px">אין אף מילה משותפת</p>`;});
+  const cv=(x1,y1,x2,y2,c,d)=>`<path d="M${x1} ${y1}C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2} ${x2} ${y2}" fill="none" stroke="var(--${c})" stroke-width="${d===rel?5:1.8}" opacity="${d===rel?1:.55}"/>`;
+  R[2].forEach(d=>{const m=P['2_'+d];if(m==null)return;[0,1].forEach(j=>{const p=P[j+'_'+d];if(p!=null)s+=cv(X[0],p,X[2]+cw,m,j?'ve':'bm',d);});if(P['3_'+d]!=null)s+=cv(X[2],m,cw,P['3_'+d],'ink',d);});
+  const old={};box.querySelectorAll('button').forEach(b=>old[b.id]=b.style.top);const foc=document.activeElement?.id;
+  box.innerHTML=`<svg aria-hidden="true">${s}</svg>`+h;
+  box.querySelectorAll('button').forEach(b=>{const t=b.style.top;if(old[b.id]&&old[b.id]!==t){b.style.top=old[b.id];b.offsetTop;b.style.top=t;}b.onclick=()=>{sel=+b.dataset.d;draw();};});
+  if(foc&&box.querySelector('#'+foc))$(foc).focus({preventScroll:true});
+  const d=sel||rel,pl=R.map((l,j)=>NS[j]+': '+(l.includes(d)?'מקום '+(l.indexOf(d)+1):'לא נמצא')).join(', ');
+  $('doc').innerHTML=`<b><bdi>${DOCS[d-1][0]}</bdi>${d===rel?' (המסמך הנכון)':''}.</b> ${DOCS[d-1][1]}<br>${pl}.`;
+  const all=QS.map((q,x)=>run(x,o).map(l=>[rr(l,q[1]),l.includes(q[1])&&l.indexOf(q[1])<3?1:0])),av=(j,m)=>(all.reduce((a,r)=>a+r[j][m],0)/QS.length).toFixed(2);
+  $('score').innerHTML=NS.map((n,j)=>`<div><h3>${n}</h3><strong>${av(j,1)}</strong><p>Recall@3</p><p>MRR: <b>${av(j,0)}</b></p></div>`).join('');
+}
+document.querySelector('.lab').addEventListener('input',e=>{if(e.target.name==='q')sel=null;draw();});
+const ro=new ResizeObserver(draw);ro.observe(document.querySelector('.out'));
+document.querySelectorAll('.cb').forEach(c=>{const b=document.createElement('button');b.type='button';b.textContent='העתקה';c.prepend(b);b.onclick=()=>navigator.clipboard.writeText(c.querySelector('code').textContent).then(()=>b.textContent='הועתק',()=>b.textContent='ההעתקה נחסמה');});
+const TESTS={
+fuse:[['הדוגמה מהשאלה','fuse_scores({"a": 7.1, "b": 2.0, "d": 1.0}, {"b": 0.8, "c": 0.3})','["b", "a", "c", "d"]'],['רק BM25 כש־alpha=0','fuse_scores({"a": 1, "b": 9, "c": 5}, {"a": 1.0, "c": 0.2}, 0)','["b", "c", "a"]'],['ציונים שווים מקבלים 1','fuse_scores({"b": 3, "c": 3}, {"a": 0.9, "b": 0.1, "c": 0.5}, 0.6)','["c", "a", "b"]'],['מסמך יחיד בכל רשימה','fuse_scores({"x": 4}, {"y": 0.7}, 0.7)','["y", "x"]'],['רשימה ריקה','fuse_scores({}, {"b": 0.2, "a": 0.9})','["a", "b"]']],
+debug:[['הסכמה בין הרשימות מנצחת','hybrid_search(["a", "b", "c"], ["b", "d", "e"], set("abcde"))','["b", "a", "d"]'],['מסמך שנמצא עמוק בשתי הרשימות','hybrid_search(["a", "b", "x"], ["c", "d", "x"], set("abcdx"), top_k=2)','["x", "a"]'],['מסמכים אסורים לא תופסים מקום','hybrid_search(["s1", "s2", "a", "b"], ["s1", "b", "a"], {"a", "b"}, top_k=2)','["a", "b"]'],['מותר רק מסמך אחד','hybrid_search(["s", "a"], ["s"], {"a"}, top_k=1)','["a"]'],['אין הרשאות בכלל','hybrid_search(["a"], ["b"], set())','[]']],
+ndcg:[['הדוגמה מהשאלה','round(ndcg_at_k(["a", "b"], {"a": 1, "b": 3}, 2), 3)','0.797'],['סדר מושלם','round(ndcg_at_k(["b", "a"], {"a": 1, "b": 3}, 2), 3)','1.0'],['מסמך רלוונטי שלא הוחזר','round(ndcg_at_k(["a"], {"a": 1, "b": 1}, 2), 3)','0.613'],['חיתוך ב־k','round(ndcg_at_k(["x", "a"], {"a": 2}, 1), 3)','0.0'],['אין מסמך רלוונטי','ndcg_at_k(["x"], {}, 3)','0']]};
+const RUNNER=`
+import io, contextlib, traceback, json
+def _go(src, tests):
+    ns, out = {}, []
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            exec(compile(src, "solution.py", "exec"), ns)
+    except BaseException as e:
+        return json.dumps({"error": "".join(traceback.format_exception_only(type(e), e))})
+    for name, call, want in json.loads(tests):
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = eval(call, ns)
+            out.append([name, bool(got == eval(want)), call, want, repr(got)])
+        except BaseException as e:
+            out.append([name, False, call, want, type(e).__name__ + ": " + str(e)])
+    return json.dumps({"out": out})
+`;
+const CDN='https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';let wk=null,ready=false;
+const WSRC=`let py;onmessage=async e=>{try{if(!py){importScripts('${CDN}pyodide.js');py=await loadPyodide({indexURL:'${CDN}'});py.runPython(e.data.runner);}postMessage({ready:1});const f=py.globals.get('_go');postMessage({r:f(e.data.src,e.data.tests)});f.destroy();}catch(x){postMessage({fail:String(x&&x.message||x)});}}`;
+const put=(k,v)=>{try{localStorage.setItem('ch31-'+k,v)}catch{}},get=k=>{try{return localStorage.getItem('ch31-'+k)}catch{return null}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function runPy(src,tests){return new Promise(ok=>{
+  if(!wk){wk=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})));ready=false;}
+  let t;const end=v=>{clearTimeout(t);if(v.fail||v.slow){wk.terminate();wk=null;}ok(v);},arm=(ms,v)=>{clearTimeout(t);t=setTimeout(()=>end(v),ms);};
+  arm(ready?8000:120000,ready?{slow:1}:{fail:'timeout'});
+  wk.onmessage=e=>{const d=e.data;if(d.ready){ready=true;arm(8000,{slow:1});}else end(d.r?JSON.parse(d.r):d);};
+  wk.onerror=e=>{e.preventDefault();end({fail:e.message||'blocked'});};
+  wk.postMessage({runner:RUNNER,src,tests:JSON.stringify(tests)});});}
+document.querySelectorAll('[data-t]').forEach(box=>{
+  const id=box.dataset.t,ta=box.querySelector('textarea'),base=ta.value,ts=TESTS[id];ta.value=get(id)||base;
+  box.insertAdjacentHTML('beforeend','<div class="row"><button type="button" class="btn go">הרצת הבדיקות</button><button type="button" class="btn" data-r>חזרה לקוד ההתחלתי</button></div><div class="msg" aria-live="polite"></div>');
+  const [go,re]=box.querySelectorAll('.btn'),msg=box.querySelector('.msg');let esc1=false;
+  ta.oninput=()=>put(id,ta.value);
+  ta.onkeydown=e=>{if(e.key==='Escape')esc1=true;else if(e.key==='Tab'&&!e.shiftKey&&!esc1){e.preventDefault();ta.setRangeText('    ',ta.selectionStart,ta.selectionEnd,'end');put(id,ta.value);}else esc1=false;};
+  let undo=null;re.onclick=()=>{if(undo!=null){ta.value=undo;undo=null;re.textContent='חזרה לקוד ההתחלתי';}else{undo=ta.value;ta.value=base;re.textContent='ביטול החזרה';}put(id,ta.value);msg.innerHTML='';};
+  go.onclick=async()=>{const all=[...document.querySelectorAll('[data-t] .go')];all.forEach(b=>b.disabled=true);msg.textContent=ready?'מריץ…':'טוען Python…';
+    const r=await runPy(ta.value,ts);all.forEach(b=>b.disabled=false);
+    if(r.fail){const local=ta.value+'\n\ntests = [\n'+ts.map(t=>`    (${t[1]}, ${t[2]}),`).join('\n')+'\n]\nfor i, (got, want) in enumerate(tests, 1):\n    print(i, "OK" if got == want else f"FAIL: got {got}, want {want}")\n';
+      msg.innerHTML='<p>Python לא נטען בדפדפן. אפשר להעתיק את הקוד יחד עם הבדיקות ולהריץ במחשב, או לנסות שוב.</p><button type="button" class="btn">העתקת הקוד והבדיקות</button>';
+      const b=msg.querySelector('button');b.onclick=()=>navigator.clipboard.writeText(local).then(()=>b.textContent='הועתק',()=>b.textContent='ההעתקה נחסמה');return;}
+    if(r.slow){msg.textContent='הקוד רץ יותר משמונה שניות ונעצר. בדקו אם יש לולאה שלא מסתיימת.';return;}
+    if(r.error){msg.innerHTML=`<p>הקוד לא נטען:</p><pre style="padding-top:16px">${esc(r.error)}</pre>`;return;}
+    const n=r.out.filter(x=>x[1]).length;
+    msg.innerHTML=`<p><b>${n===ts.length?'כל הבדיקות עברו.':`עברו ${n} מתוך ${ts.length}.`}</b></p><ul class="res">`+r.out.map(x=>`<li class="${x[1]?'ok':'no'}"><b>${x[1]?'עבר':'נכשל'}</b>${esc(x[0])}${x[1]?'':`<code>${esc(x[2])}\nexpected: ${esc(x[3])}\ngot:      ${esc(x[4])}</code>`}</li>`).join('')+'</ul>';};});
+let left=2100,tick=null,endAt=0;const show=()=>$('clock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+const stop=()=>{clearInterval(tick);tick=null;$('go').textContent=left?'המשך':'הזמן נגמר';$('go').disabled=!left;};
+$('go').onclick=()=>{if(tick)return stop();endAt=Date.now()+left*1000;$('go').textContent='עצירה';tick=setInterval(()=>{left=Math.max(0,Math.round((endAt-Date.now())/1000));show();if(!left)stop();},250);};
+$('zero').onclick=()=>{clearInterval(tick);tick=null;left=2100;show();$('go').disabled=false;$('go').textContent='התחלה';};
+const rub=[...document.querySelectorAll('.rub input')],rate=()=>{const n=rub.filter(x=>x.checked).length;$('rs').innerHTML=`<b>${n} מתוך 8.</b> `+(n<4?'חזרו על הפרק ונסו שוב בעוד כמה ימים.':n<7?'בסיס טוב. חזרו רק על הסעיפים שלא סימנתם.':'מוכנים לתרגל את השאלה עם אדם שמקשה עליכם.');};
+rub.forEach(x=>{x.checked=get(x.id)==='1';x.onchange=()=>{put(x.id,x.checked?'1':'0');rate();};});rate();
+}</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>

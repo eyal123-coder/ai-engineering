@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light;
+
+  --bg: light-dark(#ffffff, #16132e);
+  --ink: light-dark(#1b1740, #f1effb);
+  --soft: light-dark(#5b5780, #b3aed6);
+  --line: light-dark(#dcd9ea, #3a3563);
+  --track: light-dark(#e9e7f2, #3a3563);
+  --panel: light-dark(#f4f3fa, #100d24);
+  --mark: light-dark(#ffd02e, #2f2866);
+  --hit: light-dark(#ffe588, #5a4a12);
+  --red: light-dark(#c8102e, #ff7d8c);
+  --blue: light-dark(#1f45e0, #8fa8ff);
+
+  /* קבועים בשני המצבים: צהוב עם טקסט כהה */
+  --accent: #ffd02e;
+  --on-accent: #1b1740;
+
+  --font-title: 'Suez One', 'Assistant', serif;
+  --font-text: 'Assistant', 'Open Sans', Arial, sans-serif;
+  --font-code: 'Source Code Pro', Consolas, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 14px;
+  --space-4: 24px;
+  --space-5: 36px;
+  --space-6: 56px;
+
+  --page: 1160px;
+  --text: 68ch;
+}
+
+/* רק בבחירת המשתמש, לא לפי הגדרת המחשב */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

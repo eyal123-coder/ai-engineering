@@ -1,0 +1,124 @@
+---
+// דף זמני לשלב 1: מציג את הצבעים, הגופנים והכיוון. יוחלף בדף הבית בשלב 4.
+import Base from '../layouts/Base.astro';
+
+const code = `def rrf(rank, k=60):
+    return 1 / (k + rank)`;
+---
+
+<Base
+  title="הנדסת בינה מלאכותית"
+  description="אתר לימוד בעברית להכנה לראיונות ולעבודה בתפקידי AI ו־ML."
+  markHeader
+>
+  <div class="hero">
+    <div class="wrap">
+      <h1>הנדסת בינה מלאכותית</h1>
+      <p>אתר לימוד בעברית להכנה לראיונות ולעבודה בתפקידי AI ו־ML. האתר בבנייה, וזה דף זמני.</p>
+    </div>
+  </div>
+
+  <div class="wrap sections">
+    <section>
+      <h2>טקסט</h2>
+      <p>
+        ב־RRF מחשבים לכל מסמך <bdi dir="ltr">1 / (k + rank)</bdi> ומחברים. לכן <mark
+          >מסמך ששתי השיטות מצאו מקבל יתרון</mark
+        >. השלב הבא הוא Reranking.
+      </p>
+      <p class="soft">זה טקסט משני, עם <a href="#colors">קישור לצבעים</a>.</p>
+    </section>
+
+    <section>
+      <h2>קוד</h2>
+      <pre dir="ltr" tabindex="0" aria-label="דוגמת קוד"><code>{code}</code></pre>
+    </section>
+
+    <section>
+      <h2>כפתורים והתקדמות</h2>
+      <div class="row">
+        <button class="button button-primary" type="button">פעולה ראשית</button>
+        <button class="button" type="button">פעולה משנית</button>
+      </div>
+      <p class="steps-label">צעד 3 מתוך 6 (דוגמה)</p>
+      <div class="steps" aria-hidden="true">
+        <span class="done"></span><span class="done"></span><span class="now"></span><span></span><span
+        ></span><span></span>
+      </div>
+    </section>
+
+    <section id="colors">
+      <h2>צבעי מצב</h2>
+      <p><b class="pass">עבר</b> הסכמה בין הרשימות מנצחת (דוגמה)</p>
+      <p><b class="fail">נכשל</b> מותר רק מסמך אחד (דוגמה)</p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .hero {
+    padding-block: var(--space-2) var(--space-5);
+    background: var(--mark);
+  }
+
+  .hero p {
+    margin: 0;
+    font-size: 19px;
+  }
+
+  .sections {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: var(--space-5) var(--space-6);
+  }
+
+  section {
+    min-width: 0;
+    max-width: 760px;
+  }
+
+  .soft {
+    color: var(--soft);
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .steps-label {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .steps {
+    display: flex;
+    gap: var(--space-1);
+    max-width: 460px;
+  }
+
+  .steps span {
+    flex: 1;
+    height: 10px;
+    background: var(--track);
+  }
+
+  .steps .done {
+    background: var(--accent);
+  }
+
+  .steps .now {
+    border: 2px solid var(--ink);
+    background: var(--bg);
+  }
+
+  .pass {
+    color: var(--blue);
+  }
+
+  .fail {
+    color: var(--red);
+  }
+</style>
