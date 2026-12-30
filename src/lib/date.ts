@@ -8,3 +8,10 @@ export function localDay(date = new Date()): string {
 export function hebrewDay(day: string): string {
   return new Date(`${day}T00:00`).toLocaleDateString('he', { day: 'numeric', month: 'long', year: 'numeric' });
 }
+
+/** היום שאחרי מספר ימים. לפי UTC, כדי שמעבר לשעון קיץ לא יזיז את התאריך. */
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}

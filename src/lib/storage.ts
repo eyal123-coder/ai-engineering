@@ -15,6 +15,16 @@ interface Saved {
   current?: number;
   /** התפקיד שנבחר בתוכן העניינים. */
   track?: string;
+  /** החזרות, לפי ה-id של השאלה. נשארות גם אחרי "ביטול הסיום". */
+  review?: Record<string, Review>;
+}
+
+/** החזרה הבאה של שאלה. */
+export interface Review {
+  /** כמה ימים מחכים לה. */
+  days: number;
+  /** היום שבו היא חוזרת, למשל 2026-12-30. */
+  due: string;
 }
 
 export interface ChapterProgress {
@@ -167,4 +177,27 @@ export function loadCurrent(store: () => Store = () => localStorage): { ok: bool
   } catch {
     return { ok: false };
   }
+}
+
+function readReviews({ review = {} }: Saved): Record<string, Review> {
+  if (!isObject(review)) throw new Error('unknown format');
+  return review;
+}
+
+/** רשומה פגומה נחשבת כשאלה שטרם ענו עליה. */
+const isReview = (value: unknown): value is Review =>
+  isObject(value) && typeof value.days === 'number' && /^\d{4}-\d\d-\d\d$/.test(String(value.due));
+
+/** החזרות של כל השאלות שענו עליהן. */
+export function loadReviews(store: () => Store = () => localStorage): { ok: boolean; reviews: Record<string, Review> } {
+  try {
+    const entries = Object.entries(readReviews(read(store())));
+    return { ok: true, reviews: Object.fromEntries(entries.filter(([, value]) => isReview(value))) };
+  } catch {
+    return { ok: false, reviews: {} };
+  }
+}
+
+export function saveReview(id: string, review: Review, store: () => Store = () => localStorage): boolean {
+  return update((saved) => ({ review: { ...readReviews(saved), [id]: review } }), store);
 }

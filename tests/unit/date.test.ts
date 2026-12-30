@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hebrewDay, localDay } from '../../src/lib/date';
+import { addDays, hebrewDay, localDay } from '../../src/lib/date';
 
 it('היום הוא לפי השעון המקומי, גם דקה אחרי חצות ודקה לפניה', () => {
   expect(localDay(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
@@ -8,4 +8,12 @@ it('היום הוא לפי השעון המקומי, גם דקה אחרי חצו�
 
 it('תאריך בעברית', () => {
   expect(hebrewDay('2026-12-30')).toBe('30 בדצמבר 2026');
+});
+
+it('הוספת ימים: סוף חודש, סוף שנה, שנה מעוברת ומעבר לשעון קיץ', () => {
+  expect(addDays('2026-01-31', 1)).toBe('2026-02-01');
+  expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+  expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+  expect(addDays('2027-03-25', 3)).toBe('2027-03-28');
+  expect(addDays('2027-10-30', 3)).toBe('2027-11-02');
 });

@@ -24,6 +24,7 @@ import Lab from '../../components/Lab.astro';
 import Meta from '../../components/Meta.astro';
 import Question from '../../components/Question.astro';
 import Reveal from '../../components/Reveal.astro';
+import ReviewQuestions from '../../components/ReviewQuestions.astro';
 import RrfSliders from '../../components/RrfSliders.astro';
 import Rubric from '../../components/Rubric.astro';
 import Step from '../../components/Step.astro';
@@ -35,21 +36,8 @@ import Timer from '../../components/Timer.astro';
 
 אם עניתם על שלוש השאלות בלי לפתוח את התשובות, עברו ישר למשימות הקוד: [שילוב ציונים](#task-fuse), [תיקון קוד](#task-debug) ו[מימוש NDCG](#task-ndcg).
 
-<Reveal title="למה לא מחברים ציון BM25 עם Cosine Similarity?">
+<ReviewQuestions chapter={31} kind="self" />
 
-הם לא באותה סקאלה. ציון BM25 אינו חסום מלמעלה ותלוי בקורפוס ובשאלה, ו־Cosine נמצא בין <bdi dir="ltr">−1</bdi> ל־1. בחיבור פשוט BM25 בדרך כלל ישתלט.
-
-</Reveal>
-<Reveal title="למה לא מריצים Cross-Encoder על כל המסמכים?">
-
-הוא קורא את השאלה והמסמך יחד, ולכן אי אפשר לחשב מראש. כל שאלה דורשת הרצת מודל אחת לכל מסמך.
-
-</Reveal>
-<Reveal title="ה־Recall לפני ה־Reranker הוא 0.7. מה התקרה אחריו?">
-
-0.7. ה־Reranker משנה סדר, אבל לא יכול להחזיר מסמך שלא הגיע אליו.
-
-</Reveal>
 </Reveal>
 
 **איפה פוגשים את זה:** בכל מוצר שמחפש במסמכים, למשל עוזר פנימי לעובדים, מרכז תמיכה או RAG. **ההחלטה:** האם חיפוש אחד מספיק, או שהשיפור באיכות מצדיק חיפוש שני ו־Reranker, במחיר של עוד אינדקס לתחזק וזמן תגובה ארוך יותר.
@@ -437,21 +425,7 @@ def evaluate(search, dataset, k=3):
 
 ענו בקול לפני שפותחים.
 
-<Reveal title="מתי לא הייתם מוסיפים Hybrid Search?">
-
-כשהמדידה מראה שחיפוש אחד מספיק. חיפוש נוסף הוא עוד אינדקס לתחזק ועוד מקום לתקלות. בקורפוס קטן מאוד אפשר לפעמים לתת ל־LLM את כל המסמכים.
-
-</Reveal>
-<Reveal title="ה־RAG עונה לא נכון. איך תדעו אם הבעיה בחיפוש?">
-
-בודקים אם הקטע הנכון הגיע ל־Prompt. אם לא, הולכים אחורה: Recall אחרי ה־Reranker, אחרי המיזוג ובכל חיפוש. אם הגיע והתשובה שגויה, הבעיה ב־Prompt או במודל.
-
-</Reveal>
-<Reveal title="ה־Reranker הוסיף 400 אלפיות שנייה. מה עושים?">
-
-קודם מודדים את <bdi>Recall@N</bdi> ומקטינים N אם אפשר. אחר כך Batch, קיצור קטעים, מודל קטן יותר, Quantization או GPU. אפשר גם לדלג על הדירוג בשאלות של קוד מדויק. אחרי כל שינוי מודדים איכות מחדש.
-
-</Reveal>
+<ReviewQuestions chapter={31} kind="interview" />
 
 <Deep title="למה RRF יכול להוריד את איכות החיפוש הטוב?">
 

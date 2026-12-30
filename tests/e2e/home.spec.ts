@@ -49,10 +49,10 @@ test('ממשיכים מהצעד שבו עצרו, גם אחרי חזרה "אחו�
   ]);
   await expect(page.locator('[data-chapter="31"]')).toHaveText(/הפרק הנוכחי/);
   await hero(page).getByRole('link', { name: 'להמשיך ללמוד' }).click();
-  await expect(page.locator('.step:visible')).toHaveAttribute('id', 'rrf');
+  await expect(page.locator('.step.current')).toHaveAttribute('id', 'rrf');
   // replace לא מוסיף להיסטוריה, ולכן "אחורה" חוזר ישר לדף הבית ולא עובר דרך צעד 3.
   await page.evaluate(() => location.replace('#rerank'));
-  await expect(page.locator('.step:visible')).toHaveAttribute('id', 'rerank');
+  await expect(page.locator('.step.current')).toHaveAttribute('id', 'rerank');
   await page.goBack();
   await expect(hero(page).locator('.text')).toContainText('עצרתם בצעד 4 מתוך 7: Reranking.');
 });
@@ -161,6 +161,7 @@ for (const kind of ['חסום', 'פגום'] as const) {
     await page.goto('./');
     await checkNewUser(page);
     await expect(page.locator('.unsaved')).toContainText('השמירה בדפדפן לא זמינה');
+    await expect(page.locator('.review')).toBeHidden();
     if (kind === 'פגום') {
       expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe('{broken');
     }
@@ -207,5 +208,6 @@ test.describe('בלי JavaScript', () => {
     await page.goto('./');
     await checkNewUser(page);
     await expect(page.locator('#map')).toHaveText('63 פרקים');
+    await expect(page.locator('.review')).toBeHidden();
   });
 });

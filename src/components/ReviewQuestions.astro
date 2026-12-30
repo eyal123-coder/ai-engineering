@@ -1,0 +1,16 @@
+---
+// השאלות של הפרק מתוך src/data/questions.ts. אותן שאלות חוזרות בדף הבית.
+import { questions, type ReviewQuestion } from '../data/questions';
+import Reveal from './Reveal.astro';
+
+interface Props {
+  chapter: number;
+  kind: ReviewQuestion['kind'];
+}
+
+const { chapter, kind } = Astro.props;
+const shown = questions.filter((question) => question.chapter === chapter && question.kind === kind);
+if (!shown.length) throw new Error(`אין שאלות ${kind} לפרק ${chapter}`);
+---
+
+{shown.map(({ title, answer }) => <Reveal title={title}><p set:html={answer} /></Reveal>)}

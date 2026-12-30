@@ -6,11 +6,13 @@ import {
   loadCode,
   loadCurrent,
   loadPassed,
+  loadReviews,
   loadRubric,
   loadTrack,
   saveChapter,
   saveCode,
   savePassed,
+  saveReview,
   saveRubric,
   saveTrack,
   STORAGE_KEY,
@@ -205,5 +207,35 @@ describe('האחסון משותף עם אתרים אחרים באותו דומי
     const tests = files(join('tests', 'e2e')).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
     const clearing = [...code, ...tests].filter(({ text }) => /[sS]torage\s*\.\s*clear\s*\(/.test(text));
     expect(clearing.map(({ file }) => file)).toEqual([]);
+  });
+});
+
+describe('חזרות', () => {
+  const review = { days: 3, due: '2027-01-03' };
+
+  it('נשמרות לפי id, בלי לשנות שדות אחרים', () => {
+    const { store, raw } = memory('{"version":1,"code":{"a":"x"},"track":"core"}');
+    expect(loadReviews(store)).toEqual({ ok: true, reviews: {} });
+    expect(saveReview('q', review, store)).toBe(true);
+    expect(loadReviews(store).reviews).toEqual({ q: review });
+    expect(JSON.parse(raw()!)).toEqual({ version: 1, code: { a: 'x' }, track: 'core', review: { q: review } });
+  });
+
+  it('ביטול הסיום לא מוחק אותן', () => {
+    const { store } = memory();
+    saveChapter(31, (stored) => ({ ...stored, finished: '2026-12-30' }), store);
+    saveReview('q', review, store);
+    saveChapter(31, (stored) => ({ ...stored, finished: undefined }), store);
+    expect(loadReviews(store).reviews).toEqual({ q: review });
+  });
+
+  it('רשומה פגומה לא מוצגת, ושדה פגום לא נדרס', () => {
+    const broken = memory('{"version":1,"code":{},"review":{"q":{"days":1},"r":{"days":3,"due":"2027-01-03"}}}');
+    expect(loadReviews(broken.store)).toEqual({ ok: true, reviews: { r: review } });
+    const text = '{"version":1,"code":{},"review":[]}';
+    const { store, raw } = memory(text);
+    expect(loadReviews(store).ok).toBe(false);
+    expect(saveReview('q', review, store)).toBe(false);
+    expect(raw()).toBe(text);
   });
 });

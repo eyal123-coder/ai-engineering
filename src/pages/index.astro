@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import { questions } from '../data/questions';
 import { simulations } from '../data/simulations';
 import Base from '../layouts/Base.astro';
 import { chapterUrl } from '../lib/chapters';
@@ -60,6 +61,35 @@ const data = {
     </div>
 
     <div class="wrap columns">
+      {/* מוסתר בלי JavaScript, כי בלי שמירה אין מה להחזיר. כל השאלות נמצאות בדף, והסקריפט מציג אחת. */}
+      <section class="review" aria-labelledby="review" hidden>
+        <h2 id="review">לחזור על זה היום</h2>
+        <p class="status" tabindex="-1"></p>
+        <div class="card" hidden>
+          {
+            questions
+              .filter(({ chapter }) => hrefs.has(chapter))
+              .map(({ id, chapter, kind, title, answer }) => (
+                <div data-question={id} data-of={chapter} hidden>
+                  <p class="from">
+                    פרק {chapter}, {kind === 'self' ? 'בדיקה עצמית' : 'שאלת ראיון'}
+                  </p>
+                  <p class="ask" tabindex="-1">
+                    {title}
+                  </p>
+                  <p class="answer" tabindex="-1" hidden set:html={answer} />
+                </div>
+              ))
+          }
+          <button type="button" class="show">הצגת התשובה</button>
+          <div class="grade" hidden>
+            <button type="button" class="knew">ידעתי</button>
+            <button type="button" class="missed">לא ידעתי</button>
+          </div>
+          <p class="failed" aria-live="polite"></p>
+        </div>
+      </section>
+
       <section class="map" aria-labelledby="map">
         <h2 id="map">{chapters.length} פרקים</h2>
         <p class="legend">כל ריבוע הוא פרק. צהוב עם ✓ הושלם, מסגרת עבה היא הפרק הנוכחי.</p>
@@ -128,7 +158,18 @@ const data = {
 
 <script>
   import { nextTask, resume, taskState, type ReadyChapter } from '../lib/home';
-  import { loadChapter, loadCurrent, loadPassed, loadRubric, loadTrack, STORAGE_KEY } from '../lib/storage';
+  import { localDay } from '../lib/date';
+  import { answer, reviewStatus, schedule } from '../lib/review';
+  import {
+    loadChapter,
+    loadCurrent,
+    loadPassed,
+    loadReviews,
+    loadRubric,
+    loadTrack,
+    saveReview,
+    STORAGE_KEY,
+  } from '../lib/storage';
 
   const root = document.querySelector<HTMLElement>('.home-page')!;
   const { ready, tracks }: { ready: ReadyChapter[]; tracks: Record<string, string> } = JSON.parse(root.dataset.home!);
@@ -196,11 +237,67 @@ const data = {
     find('.all-done').hidden = all('.left li').some(({ hidden }) => !hidden);
   }
 
+  const cards = all('[data-question]');
+  const questions = cards.map(({ dataset }) => ({ id: dataset.question!, chapter: Number(dataset.of) }));
+  /** מה שענו היום מאז שהדף נפתח. */
+  let session = { day: '', answered: 0, knew: 0 };
+  let shown: string | undefined;
+  let open = false;
+
+  function drawReview() {
+    const day = localDay();
+    if (session.day !== day) session = { day, answered: 0, knew: 0 };
+    const { ok, reviews } = loadReviews();
+    const upcoming = schedule(questions, (chapter) => loadChapter(chapter).progress.finished, reviews);
+    const waiting = upcoming.filter(({ due }) => due <= day);
+    // שאלה שכבר מוצגת לא מתחלפת כשהדף מתעדכן.
+    const id = (waiting.find((question) => question.id === shown) ?? waiting[0])?.id;
+    if (id !== shown) open = false;
+    shown = id;
+
+    find('.review').hidden = !ok;
+    find('.status').textContent = reviewStatus({ ...session, left: waiting.length, next: upcoming[0]?.due });
+    find('.card').hidden = !id;
+    for (const card of cards) {
+      card.hidden = card.dataset.question !== id;
+      card.querySelector<HTMLElement>('.answer')!.hidden = !open;
+    }
+    find('.show').hidden = open;
+    find('.grade').hidden = !open;
+    find('.failed').textContent = '';
+  }
+
+  /** הכפתור שנלחץ נעלם, ולכן הפוקוס עובר למה שהופיע במקומו. */
+  const focus = (selector: string) =>
+    find(shown ? `[data-question="${shown}"] ${selector}` : '.status').focus({ preventScroll: true });
+
+  find('.show').addEventListener('click', () => {
+    open = true;
+    drawReview();
+    focus('.answer');
+  });
+
+  function grade(knew: boolean) {
+    const today = localDay();
+    if (!saveReview(shown!, answer(loadReviews().reviews[shown!], knew, today))) {
+      find('.failed').textContent = 'התשובה לא נשמרה, כי השמירה בדפדפן לא זמינה.';
+      return;
+    }
+    if (session.day !== today) session = { day: today, answered: 0, knew: 0 };
+    session.answered++;
+    if (knew) session.knew++;
+    drawReview();
+    focus('.ask');
+  }
+  find('.knew').addEventListener('click', () => grade(true));
+  find('.missed').addEventListener('click', () => grade(false));
+
   function draw() {
     const { ok, current } = loadCurrent();
     drawHero(current);
     drawMap(current);
     drawLeft();
+    drawReview();
     find('.unsaved').textContent = ok ? '' : 'השמירה בדפדפן לא זמינה, ולכן אי אפשר להציג את ההתקדמות.';
   }
 
@@ -208,6 +305,8 @@ const data = {
   // הדף מתעדכן כשלומדים בלשונית אחרת, וכשחוזרים אליו "אחורה".
   window.addEventListener('storage', ({ key }) => key === STORAGE_KEY && draw());
   window.addEventListener('pageshow', ({ persisted }) => persisted && draw());
+  // לשונית שנשארה פתוחה מאתמול מציגה את השאלות של היום.
+  document.addEventListener('visibilitychange', () => !document.hidden && draw());
 </script>
 
 <style>
@@ -298,16 +397,29 @@ const data = {
   }
 
   .columns {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 48px 64px;
     padding-block: 44px var(--space-6);
   }
 
-  .map {
-    flex: 999 1 520px;
-    min-width: 0;
+  /* במסך רחב המפה בטור הראשון, והחזרה והתרגול זה מתחת לזה בטור השני. */
+  @media (min-width: 972px) {
+    .columns {
+      grid-template-rows: auto 1fr;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      row-gap: 40px;
+    }
+
+    .map {
+      grid-row: 1 / span 2;
+      grid-column: 1;
+    }
+
+    .review,
+    .left {
+      grid-column: 2;
+    }
   }
 
   h2 {
@@ -416,9 +528,67 @@ const data = {
     white-space: nowrap;
   }
 
-  .left {
-    flex: 1 1 340px;
-    min-width: 0;
+  .status {
+    margin: 0;
+    color: var(--soft);
+    font-size: 17px;
+  }
+
+  .card {
+    margin-block-start: 14px;
+    padding: 20px 22px;
+    background: var(--panel);
+  }
+
+  .card p {
+    margin: 0 0 14px;
+  }
+
+  .card .from {
+    margin-block-end: 6px;
+    color: var(--soft);
+    font-size: 15px;
+  }
+
+  .ask {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .answer {
+    font-size: 17px;
+  }
+
+  .grade {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .card button {
+    min-height: 44px;
+    padding-inline: 18px;
+    border: 1.5px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    font: 600 16px var(--font-text);
+    cursor: pointer;
+  }
+
+  .card .knew {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .card .failed {
+    margin: 14px 0 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .card .failed:empty {
+    display: none;
   }
 
   .left li {
