@@ -36,7 +36,7 @@ test('מהפרק לדף התרגול ובחזרה, בכל שלוש המשימו�
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/practice/${task.id}/$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-    await expect(page.locator('.place')).toHaveText(`פרק 31, משימה ${i + 1} מתוך 3`);
+    await expect(page.locator('.place')).toHaveText(`פרק 31, משימה ${i + 1} מתוך 3`, { useInnerText: true });
     await expect(page.locator('.context')).toContainText('איפה פוגשים את זה:');
     await expect(editor(page)).toHaveValue(task.starter);
     await expect(page.getByRole('timer')).toHaveText('15:00');
@@ -181,12 +181,167 @@ for (const kind of ['חסום', 'פגום'] as const) {
     await editor(page).fill('PASS');
     await page.getByRole('button', { name: 'הרצת הבדיקות' }).click();
     await expect(page.locator('.status')).toHaveText('כל 5 הבדיקות עברו.');
+    // גם בלי שמירה, כל מצב זוכר את הקוד שלו עד שסוגרים את הדף.
+    await page.locator('.mode').click();
+    await expect(editor(page)).toHaveValue(debug.starter);
+    await editor(page).fill('interview code');
+    await page.locator('.mode').click();
+    await expect(editor(page)).toHaveValue('PASS');
+    await page.locator('.mode').click();
+    await page.getByRole('button', { name: 'להמשיך ממנו' }).click();
+    await expect(editor(page)).toHaveValue('interview code');
     if (kind === 'פגום') {
       expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe('{broken');
     }
     expect(errors).toEqual([]);
   });
 }
+
+const mode = (page: Page) => page.locator('.mode');
+const run = (page: Page) => page.getByRole('button', { name: 'הרצת הבדיקות' });
+const key = `${debug.id}:interview`;
+
+test('מצב ראיון: בלי רמזים ופרטי בדיקות, והכול חוזר ביציאה', async ({ page, context }) => {
+  await fakePython(context);
+  await page.goto(practice(debug.id));
+  await editor(page).fill('practice code');
+  await run(page).click();
+  await expect(page.locator('.results li')).toHaveCount(5);
+  await page.locator('.hints button').click();
+  await page.getByRole('button', { name: 'הפעלת השעון' }).click();
+
+  await mode(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(mode(page)).toHaveText('יציאה ממצב ראיון');
+  await expect(mode(page)).toBeFocused();
+  await expect(editor(page)).toHaveValue(debug.starter);
+  await expect(page.locator('.place')).toHaveText('מצב ראיון', { useInnerText: true });
+  await expect(page.getByRole('heading', { name: 'דברו בקול' })).toBeVisible();
+  await expect(page.getByRole('timer')).toHaveText('15:00');
+  await expect(page.getByRole('button', { name: 'הפעלת השעון' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'חזרה ללימוד' })).toBeHidden();
+  await expect(page.locator('.hints')).toBeHidden();
+  for (const button of await page.locator('button:visible').all()) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+
+  /** שום שם, קריאה או תוצאה של בדיקה לא מוצגים. */
+  const noDetails = async () => {
+    const text = await page.locator('body').innerText();
+    for (const { name, call, expected } of debug.tests) {
+      for (const detail of [name, call, `expected: ${expected}`]) expect(text).not.toContain(detail);
+    }
+    await expect(page.locator('.results li')).toHaveCount(0);
+  };
+  await noDetails();
+  await run(page).click();
+  await expect(page.locator('.status')).toHaveText('עברו 1 מתוך 5.');
+  await noDetails();
+  await editor(page).fill('PASS');
+  await run(page).click();
+  await expect(page.locator('.status')).toHaveText('כל 5 הבדיקות עברו.');
+  await noDetails();
+  expect(await stored(page)).toEqual({
+    version: 1,
+    code: { [debug.id]: 'practice code', [key]: 'PASS' },
+    passed: [debug.id],
+  });
+
+  await mode(page).click();
+  await expect(mode(page)).toHaveText('מעבר למצב ראיון');
+  await expect(editor(page)).toHaveValue('practice code');
+  await expect(page.locator('.status')).toBeEmpty();
+  await expect(page.locator('.hint:visible')).toHaveCount(1);
+  await expect(page.getByText('הבדיקות (5)')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'דברו בקול' })).toBeHidden();
+});
+
+test('רענון באמצע ראיון: קוד התרגול לא נפגע, ואפשר להמשיך, לבטל או להתחיל מחדש', async ({ page }) => {
+  await page.goto(practice(debug.id));
+  await editor(page).fill('practice code');
+  await mode(page).click();
+  await editor(page).fill('interview code');
+  await page.reload();
+  await expect(editor(page)).toHaveValue('practice code');
+
+  const choice = page.getByRole('group', { name: 'קוד מראיון קודם' });
+  await mode(page).click();
+  await expect(choice.getByRole('button', { name: 'להמשיך ממנו' })).toBeFocused();
+  await expect(editor(page)).toHaveValue('practice code');
+  await choice.getByRole('button', { name: 'ביטול' }).click();
+  await expect(choice).toBeHidden();
+  await expect(mode(page)).toBeFocused();
+  await expect(mode(page)).toHaveText('מעבר למצב ראיון');
+
+  await mode(page).click();
+  await choice.getByRole('button', { name: 'להמשיך ממנו' }).click();
+  await expect(editor(page)).toHaveValue('interview code');
+  await mode(page).click();
+  await mode(page).click();
+  await choice.getByRole('button', { name: 'למחוק אותו ולהתחיל מחדש' }).click();
+  await expect(choice).toBeHidden();
+  await expect(editor(page)).toHaveValue(debug.starter);
+  expect((await stored(page)).code).toEqual({ [debug.id]: 'practice code' });
+
+  // הפרק מציג רק את קוד התרגול.
+  await editor(page).fill('second interview');
+  await page.goto(`${chapter}#task-debug`);
+  await expect(inChapter(page, debug.id)).toHaveValue('practice code');
+});
+
+test('בראיון, "להתחיל מחדש" ולשונית אחרת לא נוגעים בקוד הלא נכון', async ({ page, context }) => {
+  await page.goto(practice(debug.id));
+  await editor(page).fill('practice code');
+  await mode(page).click();
+  await editor(page).fill('interview code');
+  const other = await context.newPage();
+  await other.goto(practice(debug.id));
+  await editor(other).fill('newer practice');
+  await expect(editor(page)).toHaveValue('interview code');
+  await page.getByRole('button', { name: 'להתחיל מחדש' }).click();
+  await page.getByRole('button', { name: 'כן, למחוק' }).click();
+  await expect(editor(page)).toHaveValue(debug.starter);
+  await mode(page).click();
+  await expect(editor(page)).toHaveValue('newer practice');
+});
+
+test('תוצאה של הרצה מהתרגול לא מוצגת אחרי המעבר לראיון', async ({ page, context }) => {
+  await fakePython(context);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await context.route('**/pyodide.mjs', async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await page.goto(practice(debug.id));
+  await run(page).click();
+  await expect(page.locator('.status')).toHaveText(/^טוען Python/);
+  await mode(page).click();
+  release();
+  await expect(run(page)).not.toHaveAttribute('aria-disabled');
+  await expect(page.locator('.status')).toBeEmpty();
+  await expect(page.locator('.results')).toBeEmpty();
+});
+
+test('ראיון בלי Python: מעתיקים רק את הקוד', async ({ page, context, browserName }) => {
+  await context.route('**/cdn.jsdelivr.net/**', (route) => route.abort());
+  await page.goto(practice(debug.id));
+  await mode(page).click();
+  await editor(page).fill('x = 1');
+  await run(page).click();
+  await expect(page.locator('.status')).toHaveText(
+    'Python לא נטען בדפדפן. נסו שוב, או העתיקו את הקוד והריצו במחשב.',
+  );
+  await expect(page.getByRole('button', { name: 'העתקת הקוד והבדיקות' })).toHaveCount(0);
+  const copy = page.getByRole('button', { name: 'העתקת הקוד', exact: true });
+  await expect(copy).toBeVisible();
+  if (browserName === 'chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await copy.click();
+    await expect(page.getByRole('button', { name: 'הועתק' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('x = 1');
+  }
+});
 
 for (const width of [375, 1280]) {
   for (const dark of [false, true]) {
@@ -197,14 +352,20 @@ for (const width of [375, 1280]) {
         if (dark) await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
         for (let i = 0; i < 3; i++) await page.locator('.hints button').click();
         await page.getByText('הבדיקות (5)').click();
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(overflow).toBe(0);
+        const overflow = () =>
+          page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(await overflow()).toBe(0);
         const text = (await page.locator('.instructions').boundingBox())!;
         const code = (await page.locator('.code').boundingBox())!;
         expect(code.y === text.y).toBe(width === 1280);
         if (width === 1280) expect(code.x).toBeLessThan(text.x);
+        await mode(page).click();
+        expect(await overflow()).toBe(0);
+        await editor(page).fill('x');
+        await mode(page).click();
+        await mode(page).click();
+        await expect(page.locator('.choice')).toBeVisible();
+        expect(await overflow()).toBe(0);
       }
     });
   }

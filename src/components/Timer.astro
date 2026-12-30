@@ -68,11 +68,15 @@ const { minutes, over, small = false } = Astro.props;
       draw();
     });
 
-    root.querySelector('.zero')!.addEventListener('click', () => {
+    function reset() {
       stop();
       left = full;
       draw();
-    });
+    }
+
+    root.querySelector('.zero')!.addEventListener('click', reset);
+    // נשלח מדף התרגול במעבר למצב ראיון ובחזרה.
+    root.addEventListener('reset', reset);
   }
 </script>
 

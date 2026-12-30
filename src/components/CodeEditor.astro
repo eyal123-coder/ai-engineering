@@ -82,8 +82,8 @@ const rows = task.starter.split('\n').length + 4;
     return item;
   }
 
-  function copyButton(text: string): HTMLElement {
-    const button = element('button', 'button', 'העתקת הקוד והבדיקות') as HTMLButtonElement;
+  function copyButton(label: string, text: string): HTMLElement {
+    const button = element('button', 'button', label) as HTMLButtonElement;
     button.type = 'button';
     button.setAttribute('aria-live', 'polite');
     button.addEventListener('click', async () => {
@@ -97,13 +97,19 @@ const rows = task.starter.split('\n').length + 4;
     return button;
   }
 
-  /** המשפט שמתאר את התוצאה, והפרטים שמתחתיו. */
-  function describe(outcome: Outcome, code: string, tests: PythonTest[]): [string, HTMLElement[]] {
+  /** המשפט שמתאר את התוצאה, והפרטים שמתחתיו. בראיון אין שום פרט על הבדיקות. */
+  function describe(outcome: Outcome, code: string, tests: PythonTest[], interview: boolean): [string, HTMLElement[]] {
     switch (outcome.kind) {
       case 'load-failed':
+        if (interview) {
+          return [
+            'Python לא נטען בדפדפן. נסו שוב, או העתיקו את הקוד והריצו במחשב.',
+            [copyButton('העתקת הקוד', code)],
+          ];
+        }
         return [
           'Python לא נטען בדפדפן. נסו שוב, או העתיקו את הקוד עם הבדיקות והריצו במחשב.',
-          [copyButton(localScript(code, tests))],
+          [copyButton('העתקת הקוד והבדיקות', localScript(code, tests))],
         ];
       case 'timeout':
         return ['הקוד רץ יותר מ־8 שניות ונעצר. בדקו אם יש לולאה שלא מסתיימת.', []];
@@ -119,7 +125,7 @@ const rows = task.starter.split('\n').length + 4;
         list.append(...results.map(resultItem));
         return [
           passed === results.length ? `כל ${passed} הבדיקות עברו.` : `עברו ${passed} מתוך ${results.length}.`,
-          [list],
+          interview ? [] : [list],
         ];
       }
     }
@@ -136,25 +142,37 @@ const rows = task.starter.split('\n').length + 4;
     const confirm = find('.confirm');
     const reset = find('.reset');
 
-    let saving = true;
+    /** המזהה שלפיו נשמר הקוד שבעורך עכשיו. לראיון יש קוד נפרד. */
+    let key = id;
+    const interviewKey = `${id}:interview`;
+    /** קוד שהשמירה שלו נכשלה, ולכן הוא חדש יותר ממה ששמור. */
+    const unsaved = new Map<string, string>();
+    const latest = (which: string) => unsaved.get(which) ?? loadCode(which).code;
+
     const showSaving = (ok: boolean) => {
-      saving = ok;
       find('.saving').textContent = ok
         ? 'הקוד נשמר בדפדפן הזה בלבד.'
         : 'השמירה בדפדפן לא זמינה, ולכן הקוד יימחק כשתסגרו את הדף.';
     };
 
+    /** בלי code הקוד השמור נמחק, והעורך חוזר לקוד ההתחלה. */
+    function save(code?: string) {
+      const ok = saveCode(key, code);
+      if (ok) unsaved.delete(key);
+      else unsaved.set(key, code ?? starter);
+      showSaving(ok);
+    }
+
     const saved = loadCode(id);
     if (saved.code !== undefined) editor.value = saved.code;
     showSaving(saved.ok);
 
-    editor.addEventListener('input', () => showSaving(saveCode(id, editor.value)));
+    editor.addEventListener('input', () => save(editor.value));
 
     /** הקוד משותף לפרק, לדף התרגול וללשוניות אחרות. בלי העדכון, הקלדה כאן הייתה דורסת קוד חדש יותר. */
     function refresh() {
-      const { ok, code = starter } = loadCode(id);
-      // אם השמירה האחרונה נכשלה, מה שבעורך חדש יותר ממה ששמור.
-      if (!ok || !saving || code === editor.value) return;
+      const { ok, code = starter } = loadCode(key);
+      if (!ok || unsaved.has(key) || code === editor.value) return;
       editor.value = code;
       clearResults();
     }
@@ -190,7 +208,7 @@ const rows = task.starter.split('\n').length + 4;
 
     function restart() {
       editor.value = starter;
-      showSaving(saveCode(id, undefined));
+      save();
       clearResults();
     }
 
@@ -210,6 +228,18 @@ const rows = task.starter.split('\n').length + 4;
       closeConfirm();
     });
 
+    // נשלח מדף התרגול: start, continue או restart לכניסה לראיון, ו-stop ליציאה.
+    // start מתבטל כשנשאר קוד מראיון קודם, כדי שהדף ישאל מה לעשות איתו.
+    root.addEventListener('interview', (event) => {
+      const { detail: action } = event as CustomEvent<'start' | 'continue' | 'restart' | 'stop'>;
+      if (action === 'start' && (latest(interviewKey) ?? starter) !== starter) return event.preventDefault();
+      key = action === 'stop' ? id : interviewKey;
+      if (action === 'restart') save();
+      editor.value = latest(key) ?? starter;
+      confirm.hidden = true;
+      clearResults();
+    });
+
     runButtons[index]!.addEventListener('click', async () => {
       if (running) return;
       running = true;
@@ -217,16 +247,21 @@ const rows = task.starter.split('\n').length + 4;
       for (const button of runButtons) button.setAttribute('aria-disabled', 'true');
       results.replaceChildren();
       const code = editor.value;
+      const startedIn = key;
       const outcome = await runPython(code, tests, (state) => {
+        if (key !== startedIn) return;
         status.textContent =
           state === 'loading' ? 'טוען Python. ההרצה הראשונה יכולה לקחת חצי דקה ואפילו יותר.' : 'מריץ את הבדיקות…';
       });
       if (outcome.kind === 'done' && outcome.results.every(({ passed }) => passed)) savePassed(id);
-      const [message, details] = describe(outcome, code, tests);
-      status.textContent = message;
-      results.replaceChildren(...details);
-      if ('output' in outcome && outcome.output) {
-        results.append(element('p', 'printed', 'הפלט של print:'), codeBlock(outcome.output, 'הפלט של print'));
+      // אם עברו בין תרגול לראיון בזמן ההרצה, התוצאה שייכת לקוד אחר ולא מוצגת.
+      if (key === startedIn) {
+        const [message, details] = describe(outcome, code, tests, key === interviewKey);
+        status.textContent = message;
+        results.replaceChildren(...details);
+        if ('output' in outcome && outcome.output) {
+          results.append(element('p', 'printed', 'הפלט של print:'), codeBlock(outcome.output, 'הפלט של print'));
+        }
       }
       for (const button of runButtons) button.removeAttribute('aria-disabled');
       running = false;

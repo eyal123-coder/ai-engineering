@@ -76,6 +76,26 @@ test.describe('Python אמיתי', () => {
     await expect(root.locator('.results')).toContainText('<b>k</b> 2');
   });
 
+  test('ראיון: שגיאת תחביר ו-print מוצגים, ושגיאה בתוך בדיקה לא', async ({ page }) => {
+    const editor = page.locator('.editor');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.goto('./practice/31-ndcg/');
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await page.locator('.mode').click();
+      await editor.locator('textarea').fill('def ndcg_at_k(results, relevance, k)\n    pass');
+      await run(editor).click();
+      await expect(status(editor)).toHaveText(/הקוד לא נטען|Python לא נטען/, { timeout: 45_000 });
+      if (!(await status(editor).textContent())!.includes('Python לא נטען')) break;
+    }
+    await expect(editor.locator('.results')).toContainText('SyntaxError');
+    await editor.locator('textarea').fill('def ndcg_at_k(results, relevance, k):\n    print("mine")\n    return results[99]');
+    await run(editor).click();
+    await expect(status(editor)).toHaveText('עברו 0 מתוך 5.');
+    await expect(editor.locator('.results')).toContainText('mine');
+    await expect(editor.locator('.results')).not.toContainText('IndexError');
+  });
+
   test('8 השניות נספרות רק מתחילת ההרצה, ולולאה אינסופית נעצרת', async ({ page }) => {
     // טעינה שנמשכת יותר מ-8 שניות לא נחשבת הרצה ארוכה.
     await page.route('**/pyodide.mjs', async (route) => {

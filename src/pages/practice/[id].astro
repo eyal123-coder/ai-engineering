@@ -24,9 +24,19 @@ const { Content } = await render(entry);
   noindex={draft}
 >
   <div slot="bar" class="bar">
-    <a href={chapterHref}>חזרה ללימוד</a>
-    <span class="place">פרק {chapter}, משימה {order} מתוך {count}</span>
+    <a class="guided" href={chapterHref}>חזרה ללימוד</a>
+    <span class="place" aria-live="polite">
+      <span class="guided">פרק {chapter}, משימה {order} מתוך {count}</span>
+      <span class="interview" hidden>מצב ראיון</span>
+    </span>
     <Timer minutes={minutes} over="הזמן נגמר. הריצו את הבדיקות ובדקו מה עוד חסר." small />
+    <button type="button" class="button mode live">מעבר למצב ראיון</button>
+    <div class="choice" role="group" aria-label="קוד מראיון קודם" hidden>
+      <p>נשאר קוד מראיון קודם. להמשיך ממנו?</p>
+      <button type="button" class="button" data-action="continue">להמשיך ממנו</button>
+      <button type="button" class="button" data-action="restart">למחוק אותו ולהתחיל מחדש</button>
+      <button type="button" class="button" data-action="cancel">ביטול</button>
+    </div>
   </div>
 
   <div class="practice-page">
@@ -34,7 +44,12 @@ const { Content } = await render(entry);
       <h1>{title}</h1>
       <p class="context"><b>איפה פוגשים את זה:</b> {context}</p>
       <Content />
-      <section class="hints" aria-labelledby="hints">
+      <section class="interview aloud" aria-labelledby="aloud" hidden>
+        <h2 id="aloud">דברו בקול</h2>
+        <p>הסבירו מה אתם בודקים ולמה. במצב ראיון אין רמזים, ורואים רק כמה בדיקות עברו.</p>
+        <p>הקוד של הראיון נשמר בנפרד. הקוד מהתרגול יחזור כשתצאו.</p>
+      </section>
+      <section class="hints guided" aria-labelledby="hints">
         <h2 id="hints">רמזים</h2>
         <div class="live">
           <div aria-live="polite">
@@ -65,6 +80,46 @@ const { Content } = await render(entry);
     // הכפתור נעלם אחרי הרמז האחרון, ולכן הפוקוס עובר לרמז.
     button.hidden = true;
     next!.focus();
+  });
+
+  const editor = document.querySelector('.editor')!;
+  const mode = document.querySelector<HTMLButtonElement>('.mode')!;
+  const choice = document.querySelector<HTMLElement>('.choice')!;
+  // .reveal בתוך העורך הוא רשימת הבדיקות.
+  const guided = document.querySelectorAll<HTMLElement>('.guided, .editor .reveal');
+  const interview = document.querySelectorAll<HTMLElement>('.interview');
+  let interviewing = false;
+
+  function closeChoice() {
+    choice.hidden = true;
+    mode.focus();
+  }
+
+  /** מחזיר false אם נשאר קוד מראיון קודם, ואז לא קרה כלום. */
+  function change(action: 'start' | 'continue' | 'restart' | 'stop'): boolean {
+    if (!editor.dispatchEvent(new CustomEvent('interview', { detail: action, cancelable: true }))) return false;
+    interviewing = action !== 'stop';
+    for (const element of guided) element.hidden = interviewing;
+    for (const element of interview) element.hidden = !interviewing;
+    mode.textContent = interviewing ? 'יציאה ממצב ראיון' : 'מעבר למצב ראיון';
+    document.querySelector('.timer')!.dispatchEvent(new Event('reset'));
+    return true;
+  }
+
+  mode.addEventListener('click', () => {
+    if (change(interviewing ? 'stop' : 'start')) {
+      choice.hidden = true;
+      return;
+    }
+    choice.hidden = false;
+    choice.querySelector('button')!.focus();
+  });
+
+  choice.addEventListener('click', ({ target }) => {
+    const action = (target as HTMLElement).dataset.action;
+    if (!action) return;
+    if (action === 'continue' || action === 'restart') change(action);
+    closeChoice();
   });
 </script>
 
@@ -102,6 +157,35 @@ const { Content } = await render(entry);
     font-size: 16px;
   }
 
+  /* חזק יותר מ-display של הרכיבים עצמם. */
+  [hidden] {
+    display: none !important;
+  }
+
+  .mode,
+  .mode:hover {
+    min-height: 44px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 16px;
+  }
+
+  .choice {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border: 2px solid var(--ink);
+  }
+
+  .choice p {
+    flex: 1 0 100%;
+    max-width: none;
+    margin: 0;
+    font-weight: 700;
+  }
+
   .practice-page {
     flex: 1;
     display: flex;
@@ -134,7 +218,8 @@ const { Content } = await render(entry);
     padding-block: 3px;
   }
 
-  .hints {
+  .hints,
+  .aloud {
     margin-block-start: 20px;
     padding-block-start: var(--space-3);
     border-block-start: 2px solid var(--ink);
