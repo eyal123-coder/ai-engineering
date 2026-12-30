@@ -1,0 +1,32 @@
+---
+// שאלה או רמז שנפתחים בלחיצה.
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<details class="reveal">
+  <summary>{title}</summary>
+  <div class="body"><slot /></div>
+</details>
+
+<style>
+  .reveal {
+    margin-block-end: var(--space-2);
+    padding-inline: var(--space-3);
+    border: 2px solid var(--ink);
+    background: var(--bg);
+  }
+
+  .reveal:has(+ :not(.reveal)) {
+    margin-block-end: var(--space-4);
+  }
+
+  summary {
+    padding-block: var(--space-2);
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>

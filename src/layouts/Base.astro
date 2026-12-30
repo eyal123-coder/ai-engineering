@@ -18,9 +18,11 @@ interface Props {
   description: string;
   /** ראש האתר בצבע --mark ובלי קו תחתון, כחלק מהראש הצהוב של הדף. */
   markHeader?: boolean;
+  /** לדף שמנועי חיפוש לא אמורים להציג, למשל טיוטה. */
+  noindex?: boolean;
 }
 
-const { title, description, markHeader = false } = Astro.props;
+const { title, description, markHeader = false, noindex = false } = Astro.props;
 const siteName = 'הנדסת בינה מלאכותית';
 ---
 
@@ -31,12 +33,14 @@ const siteName = 'הנדסת בינה מלאכותית';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title === siteName ? title : `${title} | ${siteName}`}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
   </head>
   <body>
     <a class="skip" href="#content">דילוג לתוכן</a>
     <header class:list={{ 'on-mark': markHeader }}>
       <div class="wrap">
         <a class="home" href={url('/')}>{siteName}</a>
+        <slot name="header" />
         <nav aria-label="ראשי">
           <a href={url('/toc/')}>תוכן העניינים</a>
         </nav>

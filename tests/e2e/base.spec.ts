@@ -67,7 +67,7 @@ test('הגופנים נטענים מהאתר עצמו', async ({ page, baseURL }
 });
 
 test('כל קישור פנימי כולל base ומוביל לדף קיים', async ({ page, request }) => {
-  for (const path of ['./', './404.html', './toc/']) {
+  for (const path of ['./', './404.html', './toc/', './chapters/31-hybrid-search/']) {
     await page.goto(path);
     const links = await page
       .locator('a[href]')
@@ -76,6 +76,9 @@ test('כל קישור פנימי כולל base ומוביל לדף קיים', as
     for (const { raw, full } of links) {
       if (raw.startsWith('#')) {
         await expect(page.locator(raw)).toHaveCount(1);
+      } else if (raw.startsWith('https://')) {
+        // קישור חיצוני נבדק ביד, כדי שהבדיקות לא ייפלו בגלל אתר אחר.
+        expect(new URL(raw).origin).not.toBe(new URL(page.url()).origin);
       } else {
         expect(raw).toMatch(/^\/ai-engineering\//);
         expect((await request.get(full)).status()).toBe(200);

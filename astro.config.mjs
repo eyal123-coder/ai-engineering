@@ -7,4 +7,6 @@ export default defineConfig({
   integrations: [mdx()],
   // ברירת המחדל ('jsx') מוחקת רווחים בין שורות, ומצמידה מילים ל-<bdi>.
   compressHTML: true,
+  // הקוד בצבע אחד על --panel, לפי העיצוב. ברירת המחדל היא צביעה על רקע כהה.
+  markdown: { syntaxHighlight: false },
 });

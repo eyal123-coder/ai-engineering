@@ -1,0 +1,128 @@
+---
+// שאלה בסוף צעד. הבחירה פועלת ב-CSS בלבד, ולכן גם בלי JavaScript.
+interface Option {
+  /** טקסט התשובה. מותר HTML, למשל <bdi>. */
+  text: string;
+  /** ההסבר, בלי "נכון" או "עוד לא" בהתחלה. מותר HTML. */
+  why: string;
+  correct?: boolean;
+}
+
+interface Props {
+  id: string;
+  /** שלוש תשובות, ואחת מהן נכונה. */
+  options: [Option, Option, Option];
+}
+
+const { id, options } = Astro.props;
+if (options.filter(({ correct }) => correct).length !== 1) {
+  throw new Error(`בשאלה ${id} צריכה להיות תשובה נכונה אחת`);
+}
+---
+
+<fieldset class="question" id={id} aria-labelledby={`${id}-title ${id}-text`}>
+  <h3 id={`${id}-title`}>לפני שממשיכים</h3>
+  <div id={`${id}-text`}><slot /></div>
+  <div class="options">
+    {
+      options.map(({ text }, i) => (
+        <label>
+          <input type="radio" name={id} value={i} autocomplete="off" />
+          <span class="option">
+            <span set:html={text} />
+          </span>
+        </label>
+      ))
+    }
+  </div>
+  <div class="feedback" aria-live="polite">
+    <p class="hint">נסו לענות לפני שממשיכים.</p>
+    {
+      options.map(({ why, correct }) => (
+        <p class="why">
+          <b>{correct ? 'נכון.' : 'עוד לא.'}</b> <Fragment set:html={why} />
+        </p>
+      ))
+    }
+  </div>
+</fieldset>
+
+<style>
+  .question {
+    min-width: 0;
+    margin: var(--space-5) 0 0;
+    padding: 22px var(--space-4) var(--space-4);
+    border: 0;
+    background: var(--panel);
+  }
+
+  h3 {
+    margin: 0 0 var(--space-2);
+    font-size: 20px;
+    line-height: 1.3;
+  }
+
+  .options {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  label {
+    position: relative;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: var(--space-2) 16px;
+    border: 1.5px solid var(--ink);
+    background: var(--bg);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  input:checked + .option {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  /* לא :focus-visible, כי ב-Safari הוא לא פועל אחרי מעבר בחצים בין האפשרויות. */
+  input:focus + .option {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .feedback {
+    min-height: 60px;
+    margin-block-start: var(--space-3);
+    font-size: 17px;
+  }
+
+  .feedback p {
+    margin: 0;
+  }
+
+  .why,
+  .question:has(input:checked) .hint {
+    display: none;
+  }
+
+  /* ה-p הראשון הוא הרמז, ולכן ההסבר הראשון הוא השני בסדר. */
+  .question:has(label:nth-child(1) input:checked) .why:nth-child(2),
+  .question:has(label:nth-child(2) input:checked) .why:nth-child(3),
+  .question:has(label:nth-child(3) input:checked) .why:nth-child(4) {
+    display: block;
+  }
+</style>

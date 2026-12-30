@@ -1,0 +1,52 @@
+---
+// מחליף את <pre> שנוצר מקטעי הקוד ב-MDX.
+---
+
+<div class="code">
+  <pre dir="ltr" tabindex="0" aria-label="קוד"><slot /></pre>
+</div>
+
+<script>
+  // הכפתור נוצר כאן, כי בלי JavaScript הוא לא עובד.
+  for (const block of document.querySelectorAll('.code')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy';
+    button.textContent = 'העתקה';
+    button.setAttribute('aria-live', 'polite');
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(block.querySelector('pre')!.textContent!);
+        button.textContent = 'הועתק';
+      } catch {
+        button.textContent = 'ההעתקה נחסמה';
+      }
+    });
+    block.prepend(button);
+  }
+</script>
+
+<style>
+  .code {
+    margin-block: var(--space-3) var(--space-4);
+    background: var(--panel);
+  }
+
+  pre {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    line-height: 1.6;
+  }
+
+  .code :global(.copy) {
+    display: block;
+    min-height: 44px;
+    margin-inline-start: auto;
+    padding-inline: var(--space-4);
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: 600 16px var(--font-text);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>

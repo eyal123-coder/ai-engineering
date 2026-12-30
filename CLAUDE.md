@@ -20,7 +20,8 @@
 
 - [x] שלב 1: שלד Astro, תבנית, צבעים, גופנים ופריסה ל-GitHub Pages
 - [x] שלב 2: תוכן העניינים עם בחירת תפקיד
-- [ ] שלב 3: העברת פרק 31 לצעדים, עם המעבדה ומשימות הקוד. כותרת ראשית של 40px במחשב בדפי הפרקים, כמו ב-Main
+- [x] שלב 3א: סכמת הפרקים, תבנית הפרק ופרק 31 ב-7 צעדים. כותרת הצעד 40px במחשב, כמו ב-Main
+- [ ] שלב 3ב: המעבדה, המחוונים מ-Main, משימות הקוד עם Pyodide וסימולציית System Design. המקומות מסומנים ב-MDX בהערות `3ב`. בסוף השלב הפרק עובר ל-`ready` ומקבל קישור בתוכן העניינים
 - [ ] שלב 4: מצב תרגול, מצב ראיון, שמירת התקדמות ודף בית אישי
 - [ ] שלב 5: חיפוש, "הצגת כל הפרק", מצב כהה ובדיקה בטלפון
 - [ ] שלב 6: פרקים 25–28, ואז 29, 30 ו-32
@@ -57,7 +58,7 @@ reference/                דוגמאות העיצוב והתוכן. לקריאה
 src/content.config.ts     הסכמה של הפרקים
 src/content/chapters/     קובץ MDX לכל פרק, למשל 31-hybrid-search.mdx
 src/data/curriculum.json  חלקים, פרקים, ליבה ומסלולים. מקור האמת היחיד
-src/components/           Step, Lab, CodeTask, Question, Rubric, Timer, Deep
+src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock. בהמשך: Lab, CodeTask, Rubric, Timer
 src/layouts/              Base.astro, Chapter.astro
 src/styles/tokens.css     צבעים, גופנים ומרווחים
 src/lib/                  לוגיקה בלי DOM, כדי שאפשר לבדוק אותה
@@ -90,7 +91,11 @@ readMinutes: 40
 practiceMinutes: 80
 updated: 2026-12-24
 status: draft          # draft | ready
+steps:                 # 5–7 צעדים. ה-id זהה ל-id של <Step>
+  - { id: why, name: "למה שני חיפושים" }
 ```
+
+הבנייה נכשלת אם `title`, ‏`part` או `level` שונים מ-`curriculum.json`. פרק `draft` נבנה עם `noindex` ובלי קישור.
 
 המסלולים נמצאים רק ב-`curriculum.json`. לא כותבים אותם שוב בפרק.
 

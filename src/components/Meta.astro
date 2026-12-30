@@ -1,0 +1,46 @@
+---
+// רמה, ידע קודם וזמנים, מתוך ה-frontmatter של הפרק.
+import { chapters, rtlOrder } from '../lib/curriculum';
+import { chapterUrl } from '../lib/chapters';
+
+interface Props {
+  level: string;
+  prerequisites: number[];
+  readMinutes: number;
+  practiceMinutes: number;
+  updated: string | Date;
+}
+
+const { level, prerequisites, readMinutes, practiceMinutes, updated } = Astro.props;
+const levels: Record<string, string> = { refresher: 'רענון', junior: 'ג׳וניור', advanced: 'יתרון' };
+const before = await Promise.all(
+  prerequisites.map(async (number) => ({
+    number,
+    title: rtlOrder(chapters.find((chapter) => chapter.number === number)!.title),
+    href: await chapterUrl(number),
+  })),
+);
+const date = new Intl.DateTimeFormat('he', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(updated));
+---
+
+<ul class="meta" role="list">
+  <li>רמה: {levels[level]}, עם קטעי יתרון. עודכן: {date}.</li>
+  <li>הערכת זמן: כ־{readMinutes} דקות קריאה וכ־{practiceMinutes} דקות תרגול, בלי משימת הבית.</li>
+  {
+    before.map(({ number, title, href }) => (
+      <li>
+        ידע קודם: פרק {number}, {href ? <a href={href}>{title}</a> : `${title} (טרם נכתב)`}
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .meta {
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    color: var(--soft);
+    font-size: 16px;
+    list-style: none;
+  }
+</style>

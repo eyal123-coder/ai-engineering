@@ -1,0 +1,480 @@
+---
+number: 31
+title: "Hybrid Search ו־Reranking"
+part: 8
+level: junior
+prerequisites: [29, 30]
+readMinutes: 40
+practiceMinutes: 80
+updated: 2026-12-25
+status: draft
+steps:
+  - { id: why, name: "למה שני חיפושים" }
+  - { id: bm25, name: "BM25" }
+  - { id: rrf, name: "מיזוג עם RRF" }
+  - { id: rerank, name: "Reranking" }
+  - { id: hebrew, name: "חיפוש בעברית" }
+  - { id: measure, name: "מדידה וטעויות" }
+  - { id: interview, name: "ראיון ומשימת בית" }
+---
+
+import Deep from '../../components/Deep.astro';
+import Meta from '../../components/Meta.astro';
+import Question from '../../components/Question.astro';
+import Reveal from '../../components/Reveal.astro';
+import Step from '../../components/Step.astro';
+
+<Step id="why" title="כל חיפוש עיוור למשהו אחר">
+
+<Reveal title="בדיקה עצמית: אפשר לדלג?">
+
+{/* 3ב: להפנות לתרגול הקוד במקום לצעד 7. */}
+אם עניתם על שלוש השאלות בלי לפתוח את התשובות, עברו ישר ל[ראיון ולמשימת הבית](#interview).
+
+<Reveal title="למה לא מחברים ציון BM25 עם Cosine Similarity?">
+
+הם לא באותה סקאלה. ציון BM25 אינו חסום מלמעלה ותלוי בקורפוס ובשאלה, ו־Cosine נמצא בין <bdi dir="ltr">−1</bdi> ל־1. בחיבור פשוט BM25 בדרך כלל ישתלט.
+
+</Reveal>
+<Reveal title="למה לא מריצים Cross-Encoder על כל המסמכים?">
+
+הוא קורא את השאלה והמסמך יחד, ולכן אי אפשר לחשב מראש. כל שאלה דורשת הרצת מודל אחת לכל מסמך.
+
+</Reveal>
+<Reveal title="ה־Recall לפני ה־Reranker הוא 0.7. מה התקרה אחריו?">
+
+0.7. ה־Reranker משנה סדר, אבל לא יכול להחזיר מסמך שלא הגיע אליו.
+
+</Reveal>
+</Reveal>
+
+{/* 3ב: להחזיר את ההזמנה לבחור שאלה במעבדה ולעקוב אחרי המסמך הנכון. */}
+שני מנועי חיפוש שטועים במקומות שונים, מיזוג אחד ושופט אחד. בפרק הזה עוקבים אחרי המסמך הנכון, מהחיפוש ועד הדירוג הסופי.
+
+<Meta {...frontmatter} />
+
+**חיפוש מילולי** מחפש את המילים עצמן. הוא מצוין בקודי שגיאה, שמות ומק״טים, ונכשל כשהמשתמש והמסמך משתמשים במילים שונות. **חיפוש וקטורי** משווה משמעות. הוא מוצא ניסוחים שונים, אבל עלול לבלבל בין פריטים שנראים כמעט זהים.
+
+<div class="table">
+
+| שאלה לדוגמה | BM25 | וקטורי |
+|---|---|---|
+| שגיאה <bdi>E-4012</bdi> | מקום 1: הקוד מופיע במסמך אחד בלבד | מקום 4: כל קודי השגיאה נראים דומים |
+| איך מחזירים קובץ שמחקתי בטעות | לא נמצא: במסמך כתוב ״שחזור״ ו״נמחקו״ | מקום 1: אותה משמעות |
+| לשתף תיקייה בלי הרשאת עריכה | לא נמצא | מקום 2: ״בלי״ כמעט לא משנה את הווקטור |
+
+</div>
+
+<div class="small">
+
+**על הנתונים בפרק:** 14 המסמכים ושש השאלות הומצאו לצורך הפרק. ציוני BM25, ‏RRF והמדדים מחושבים, אבל הווקטורים וציוני ה־Reranker נכתבו ביד ולא הגיעו ממודל. לכן המספרים מדגימים את המנגנון ולא מעידים על ביצועים אמיתיים.
+
+</div>
+
+מזה נבנה הצינור: <mark>שני החיפושים אוספים מועמדים, RRF ממזג, וה־Reranker מסדר</mark>. שני השלבים הראשונים אחראים על Recall, כלומר שהמסמך הנכון יגיע לרשימה. האחרון אחראי על Precision, כלומר שבראש הרשימה יהיו מסמכים נכונים.
+
+<Question
+  id="q-why"
+  options={[
+    { text: 'חיפוש מילולי, BM25', why: 'המק״ט המדויק נדיר, ולכן הוא מקבל משקל גבוה. מק״ט שונה בספרה אחת הוא מילה אחרת לגמרי.', correct: true },
+    { text: 'חיפוש וקטורי', why: 'מק״טים דומים מקבלים בדרך כלל וקטורים דומים, ולכן קשה להבדיל ביניהם. זה מה שקרה בטבלה עם <bdi>E-4012</bdi>.' },
+    { text: 'אין הבדל צפוי', why: 'יש הבדל: חיפוש מילולי בודק התאמה מדויקת, וחיפוש וקטורי בודק דמיון.' },
+  ]}
+>
+
+דוגמה: בקטלוג יש עשרות מק״טים דומים, ומשתמש מחפש את <bdi>XK-2201</bdi>. איזה חיפוש צפוי לשים את הפריט הנכון ראשון?
+
+</Question>
+
+</Step>
+
+<Step id="bm25" title="BM25: כמה המילה נדירה, וכמה היא חוזרת">
+
+BM25 נותן לכל מסמך ציון לפי מילות השאלה שמופיעות בו. הציון הוא סכום על כל מילה <bdi>t</bdi> בשאלה <bdi>q</bdi>:
+
+<div class="formula" dir="ltr" tabindex="0" role="group" aria-label="נוסחת BM25"><math display="block"><mi>BM25</mi><mo stretchy="false">(</mo><mi>q</mi><mo>,</mo><mi>d</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><mi>q</mi></mrow></munder><mi>idf</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>·</mo><mfrac><mrow><mi>tf</mi><mo>·</mo><mo>(</mo><msub><mi>k</mi><mn>1</mn></msub><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mrow><mi>tf</mi><mo>+</mo><msub><mi>k</mi><mn>1</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>b</mi><mo>+</mo><mi>b</mi><mo>·</mo><mfrac><mrow><mo>|</mo><mi>d</mi><mo>|</mo></mrow><mi>avg</mi></mfrac><mo>)</mo></mrow></mfrac></math></div>
+
+- **idf:** מילה נדירה בקורפוס שווה יותר.
+- **tf עם <bdi>k₁</bdi>:** חזרה על מילה עוזרת, אבל פחות ופחות. ערך מקובל: 1.2.
+- **b:** כמה להעניש מסמך ארוך. ערך מקובל: 0.75.
+
+### דוגמה מספרית
+
+המונח <bdi>E-4012</bdi> מופיע במסמך אחד מתוך 14, פעמיים באותו מסמך:
+
+<div class="formula" dir="ltr" tabindex="0" role="group" aria-label="חישוב לדוגמה">
+  <p>idf = ln(1 + (14 − 1 + 0.5) / (1 + 0.5)) = ln(10) ≈ 2.303</p>
+  <p>BM25 = 2.303 · (2 · 2.2) / (2 + 1.2 · (0.25 + 0.75 · 12 / 12.14)) ≈ 3.18</p>
+</div>
+
+במסמך יש 12 מילים והממוצע הוא 12.14. המילה ״שגיאה״ לא תרמה דבר, כי במסמך כתוב ״השגיאה״. נחזור לזה ב[צעד על חיפוש בעברית](#hebrew).
+
+### הקוד, בלי Framework
+
+```python
+import math
+import re
+from collections import Counter
+
+TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*|[א-ת]+")
+
+def tokenize(text):
+    return TOKEN.findall(text.lower())
+
+class BM25:
+    def __init__(self, docs, k1=1.2, b=0.75):
+        self.k1, self.b = k1, b
+        self.tf = [Counter(tokenize(d)) for d in docs]
+        self.length = [sum(c.values()) for c in self.tf]
+        self.avg = sum(self.length) / len(docs)
+        df = Counter(t for c in self.tf for t in c)
+        self.idf = {t: math.log(1 + (len(docs) - n + 0.5) / (n + 0.5))
+                    for t, n in df.items()}
+
+    def score(self, query, i):
+        norm = self.k1 * (1 - self.b + self.b * self.length[i] / self.avg)
+        total = 0.0
+        for t in set(tokenize(query)):
+            tf = self.tf[i][t]
+            if tf:
+                total += self.idf[t] * tf * (self.k1 + 1) / (tf + norm)
+        return total
+
+    def search(self, query, top_k=50):
+        scores = [(self.score(query, i), i) for i in range(len(self.tf))]
+        hits = sorted((s for s in scores if s[0] > 0), key=lambda s: (-s[0], s[1]))
+        return [i for _, i in hits[:top_k]]
+```
+
+<Question
+  id="q-bm25"
+  options={[
+    { text: 'פי 2', why: 'הציון לא גדל ביחס ישר למספר החזרות. <bdi>tf</bdi> מופיע גם במונה וגם במכנה, ולכן כל חזרה נוספת תורמת פחות.' },
+    { text: 'פי 1.23 בערך', why: 'הציון עולה מ־3.18 ל־3.90. חזרה עוזרת, אבל פחות ופחות.', correct: true },
+    { text: 'הוא לא היה משתנה', why: 'חזרה כן עוזרת, רק פחות ופחות. הציבו <bdi dir="ltr">tf = 4</bdi> בנוסחה והשוו ל־3.18.' },
+  ]}
+>
+
+בדוגמה למעלה, <bdi>E-4012</bdi> מופיע במסמך פעמיים. אם הוא היה מופיע ארבע פעמים, באותו אורך מסמך, פי כמה היה גדל הציון?
+
+</Question>
+
+</Step>
+
+<Step id="rrf" title="RRF: ממזגים מקומות, לא ציונים">
+
+לכל מנוע חיפוש יש סקאלה אחרת, ולכן אי אפשר סתם לחבר ציונים. Reciprocal Rank Fusion, או RRF, מתעלם מהציון ומסתכל רק על המקום של המסמך בכל רשימה. לכן אין צורך לנרמל.
+
+לכל רשימה המסמך מקבל <bdi dir="ltr">1 / (k + rank)</bdi>, ומחברים. אפשר גם לתת לכל רשימה משקל <bdi>w</bdi>:
+
+<div class="formula" dir="ltr" tabindex="0" role="group" aria-label="נוסחת RRF"><math display="block"><mi>RRF</mi><mo stretchy="false">(</mo><mi>d</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mfrac><msub><mi>w</mi><mi>i</mi></msub><mrow><mi>k</mi><mo>+</mo><msub><mi>rank</mi><mi>i</mi></msub><mo>(</mo><mi>d</mi><mo>)</mo></mrow></mfrac></math></div>
+
+בשאלה על <bdi>E-4012</bdi>, עם <bdi dir="ltr">k = 60</bdi> ומשקלים שווים:
+
+<div class="table">
+
+| מסמך | BM25 | וקטורי | ציון RRF |
+|---|---|---|---|
+| <bdi>E-4012</bdi> | 1 | 4 | <bdi dir="ltr">1/61 + 1/64 = 0.0320</bdi> |
+| <bdi>E-4120</bdi> | אין | 1 | <bdi dir="ltr">1/61 = 0.0164</bdi> |
+
+</div>
+
+מסמך ששתי השיטות מצאו גובר על מסמך שרק אחת מהן שמה ראשון. זו ההנחה מאחורי RRF: <mark>הסכמה בין שיטות שונות היא סימן לרלוונטיות</mark>.
+
+{/* 3ב: להחזיר את ההזמנה לבחור את השאלה במעבדה, ולהוסיף את המחוונים מ-Main. */}
+זו גם החולשה שלו. בשאלה ״איך מחזירים קובץ שמחקתי בטעות״, המסמך ״מחיקה לצמיתות״ נמצא בשתי הרשימות, ולכן עוקף את המסמך הנכון.
+
+### הקוד
+
+```python
+from collections import defaultdict
+
+def rrf(rankings, k=60, weights=None):
+    weights = weights or [1.0] * len(rankings)
+    scores = defaultdict(float)
+    for ranking, w in zip(rankings, weights):
+        for rank, doc_id in enumerate(ranking, start=1):
+            scores[doc_id] += w / (k + rank)
+    return sorted(scores, key=lambda d: (-scores[d], d))
+```
+
+<Deep title="מה k עושה, ומתי עדיף שילוב ציונים">
+
+k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <bdi dir="ltr">k = 1</bdi>, מקום 1 שווה <bdi dir="ltr">1/2</bdi> ומקום 2 שווה <bdi dir="ltr">1/3</bdi>, כלומר פי 1.5. עם <bdi dir="ltr">k = 60</bdi> היחס הוא <bdi dir="ltr">62/61</bdi>, כמעט שוויון, ולכן ההסכמה בין הרשימות חשובה יותר מהמקום המדויק.
+
+הערך 60 מגיע מהמאמר המקורי ואינו חוק. ב[ניסוי של Elastic](https://www.elastic.co/search-labs/blog/improving-information-retrieval-elastic-stack-hybrid) יצא דווקא <bdi dir="ltr">k = 20</bdi>, אבל הפער בין ההגדרה הטובה לגרועה היה כ־5% בלבד.
+
+החלופה היא לנרמל את הציונים ולחבר אותם עם משקל α. באותו ניסוי, על אחד המאגרים, זה עקף את RRF אחרי כיול על כ־40 שאלות מתויגות. המשקל הטוב השתנה בין מאגרים. כלל עבודה: בלי תיוג, RRF. עם סט בדיקה מייצג, כדאי להשוות.
+
+</Deep>
+
+<Question
+  id="q-rrf"
+  options={[
+    { text: 'המסמך שנמצא בשתי הרשימות', why: '<bdi dir="ltr">2/70</bdi> הוא 0.0286, ו־<bdi dir="ltr">1/61</bdi> הוא 0.0164.', correct: true },
+    { text: 'המסמך שנמצא במקום 1', why: 'חשבו <bdi dir="ltr">1/70 + 1/70</bdi> מול <bdi dir="ltr">1/61</bdi>.' },
+    { text: 'שוויון', why: 'חשבו <bdi dir="ltr">1/70 + 1/70</bdi> מול <bdi dir="ltr">1/61</bdi>.' },
+  ]}
+>
+
+עם <bdi dir="ltr">k = 60</bdi>, מסמך אחד נמצא במקום 10 בשתי הרשימות. מסמך אחר נמצא במקום 1 ברשימה אחת בלבד. מי מהם ראשון אחרי RRF?
+
+</Question>
+
+</Step>
+
+<Step id="rerank" title="Reranking: שופט יקר לרשימה קצרה">
+
+<div class="two">
+<div>
+<svg viewBox="0 0 300 170" role="img" aria-label="Bi-Encoder: שאלה ומסמך עוברים בנפרד ומושווים בסוף"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M75 44v18M225 44v18M75 100v14q0 16 40 20M225 100v14q0 16-40 20" /><rect x="25" y="8" width="100" height="36" /><rect x="175" y="8" width="100" height="36" /></g><g fill="var(--blue)"><rect x="25" y="62" width="100" height="38" /><rect x="175" y="62" width="100" height="38" /></g><g text-anchor="middle" font-size="16" font-weight="600" fill="currentColor"><text x="225" y="32">שאלה</text><text x="75" y="32">מסמך</text><text x="150" y="142">Cosine</text><g fill="var(--bg)"><text x="75" y="87">מודל</text><text x="225" y="87">מודל</text></g></g></svg>
+
+### Bi-Encoder
+
+כל טקסט הופך לווקטור לבד. את המסמכים מחשבים פעם אחת מראש, ולכן החיפוש מהיר. השאלה והמסמך לא ״רואים״ זה את זה.
+
+</div>
+<div>
+<svg viewBox="0 0 300 170" role="img" aria-label="Cross-Encoder: שאלה ומסמך נכנסים יחד למודל אחד"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M75 44v18M225 44v18M150 100v22" /><rect x="25" y="8" width="100" height="36" /><rect x="175" y="8" width="100" height="36" /></g><rect x="25" y="62" width="250" height="38" fill="var(--red)" /><g text-anchor="middle" font-size="16" font-weight="600" fill="currentColor"><text x="225" y="32">שאלה</text><text x="75" y="32">מסמך</text><text x="150" y="142">ציון רלוונטיות</text><text x="150" y="87" fill="var(--bg)">מודל אחד</text></g></svg>
+
+### Cross-Encoder
+
+השאלה והמסמך נכנסים יחד, וכל מילה יכולה להשפיע על כל מילה. כך מילה כמו ״בלי״ יכולה לשנות את הציון. אי אפשר לחשב מראש.
+
+</div>
+</div>
+
+### למה רק על רשימה קצרה
+
+נניח שהרצה אחת לוקחת 4 אלפיות שנייה, בלי Batch, כלומר מסמך אחד בכל פעם:
+
+<div class="bars">
+
+50 מועמדים: 0.2 שניות. העמודה הוגדלה כדי שיראו אותה.
+<i style="width: 3px; background: var(--blue)"></i>
+
+מיליון מסמכים: כ־67 דקות לשאלה אחת, פי 20,000.
+<i style="background: var(--red)"></i>
+
+</div>
+
+{/* 3ב: להחזיר את ההזמנה להוריד במעבדה את המועמדים ל-1 ולראות איך ה-Reranker מאבד השפעה. */}
+ההשהיה גדלה עם מספר המועמדים, וה־Recall חסום על ידו. לכן בוחרים את <bdi>N</bdi>, מספר המועמדים, במדידה: מגדילים עד שה־<bdi>Recall@N</bdi> מפסיק לעלות או עד שנגמר תקציב הזמן.
+
+### הקוד המלא של הצינור
+
+שני המודלים פתוחים ורצים מקומית בחינם, אחרי הורדה גדולה בהרצה הראשונה. הקוד משתמש ב־<bdi>BM25</bdi> וב־<bdi>rrf</bdi> מהצעדים הקודמים:
+
+```python
+import numpy as np
+from sentence_transformers import CrossEncoder, SentenceTransformer
+
+class HybridSearch:
+    def __init__(self, docs):
+        self.docs = docs
+        self.bm25 = BM25(docs)
+        self.encoder = SentenceTransformer("BAAI/bge-m3")
+        self.reranker = CrossEncoder("BAAI/bge-reranker-v2-m3")
+        self.vectors = self.encoder.encode(docs, normalize_embeddings=True)
+
+    def dense(self, query, top_k=50):
+        q = self.encoder.encode([query], normalize_embeddings=True)[0]
+        return np.argsort(-(self.vectors @ q))[:top_k].tolist()
+
+    def search(self, query, candidates=50, top_k=5):
+        fused = rrf([self.bm25.search(query), self.dense(query)])[:candidates]
+        scores = self.reranker.predict([(query, self.docs[i]) for i in fused])
+        order = np.argsort(-np.asarray(scores))[:top_k]
+        return [fused[i] for i in order]
+```
+
+<div class="small">
+
+**מה הורץ:** קטעי BM25, ‏RRF והמדידה הורצו ונתנו את המספרים שבפרק. בקטע הזה נבדקה הלוגיקה עם מודלים מדומים. המודלים האמיתיים עוד לא הורצו לצורך הפרק.
+
+</div>
+
+<Deep title="בין שני הקצוות: Late Interaction ו־LLM Reranker">
+
+[ColBERT](https://arxiv.org/abs/2004.12832) שומר וקטור לכל Token במקום אחד למסמך. לכל Token בשאלה לוקחים את ההתאמה הטובה ביותר במסמך, ומסכמים. זה מדויק יותר מ־Bi-Encoder וניתן לחישוב מראש, במחיר אינדקס גדול בהרבה.
+
+אפשר גם לבקש מ־LLM לדרג מועמדים. זה גמיש ומקבל הוראות, אבל יקר ואיטי יותר, והתוצאה עלולה להשתנות לפי סדר המועמדים. בודקים את זה על ידי ערבוב הסדר והרצה חוזרת.
+
+</Deep>
+
+<Question
+  id="q-rerank"
+  options={[
+    { text: 'מעבירים 200 מועמדים', why: 'הדירוג ייקח 0.8 שניות, יותר מהתקציב.' },
+    { text: 'מעבירים עד 125 מועמדים, ומודדים <bdi>Recall@125</bdi>', why: 'בחצי שנייה מספיקים 125 מועמדים. המדידה תראה אם התוספת מעל 50 באמת מביאה מסמכים נכונים.', correct: true },
+    { text: 'נשארים ב־50, וה־Reranker יתקן', why: 'ה־Reranker רק משנה סדר. בשביל מסמך שלא הגיע אליו צריך יותר מועמדים, או חיפוש טוב יותר.' },
+  ]}
+>
+
+דוגמה: <bdi>Recall@50</bdi> הוא 0.7 ו־<bdi>Recall@200</bdi> הוא 0.9. המועמדים מדורגים אחד־אחד, בלי Batch: ‏4 אלפיות שנייה לכל מועמד, ויש חצי שנייה לדירוג. מה עושים?
+
+</Question>
+
+</Step>
+
+<Step id="hebrew" title="בעברית, BM25 צריך עזרה">
+
+בעברית תחיליות נדבקות למילה: ״השגיאה״, ״ובשגיאה״ ו״שגיאה״ הן שלוש מילים שונות עבור BM25. גם השורש מתחבא: ״מסתנכרנים״ ו״סנכרון״ לא חולקים אף Token.
+
+{/* 3ב: להחזיר את ההזמנה להפעיל במעבדה "להוריד תחיליות". */}
+ניסינו שיטה פשוטה על נתוני הדוגמה: מוסיפים לכל מילה עוד צורה, בלי האות הראשונה, אם האות יכולה להיות תחילית. בשאלה על <bdi>E-4012</bdi> נוספו גם מסמכי שגיאה אחרים, כי ״השגיאה״ התפצלה ל״שגיאה״. המדדים הממוצעים לא השתפרו, ו״מסתנכרנים״ עדיין לא נמצאת. <mark>חיתוך אותיות פשוט מוסיף גם התאמות וגם רעש</mark>, למשל ״שלום״ שהופכת ל״לום״.
+
+- **נקודת פתיחה טובה:** BM25 פשוט, יחד עם מודל Embeddings רב־לשוני שמכסה את ההטיות.
+- **שיפור:** מנתח מורפולוגי שמחזיר את צורת הבסיס, באינדקס וגם בשאלה.
+- **תמיד:** סט בדיקה בעברית. תוצאות של מודל באנגלית לא מבטיחות דבר על עברית.
+
+<Question
+  id="q-hebrew"
+  options={[
+    { text: 'כן, כי התחיליות יורדות', why: 'יורדת רק אות אחת. מ״והקבצים״ נשאר ״הקבצים״, וזו עדיין לא המילה שבשאלה.' },
+    { text: 'לא, כי נשאר ״הקבצים״', why: 'במסמך יש ״והקבצים״ ו״הקבצים״, ובשאלה ״קבצים״. אין Token משותף.', correct: true },
+    { text: 'רק אם המסמך קצר', why: 'אורך המסמך משפיע על הציון, אבל בלי Token משותף הציון הוא 0 בכל אורך.' },
+  ]}
+>
+
+השיטה הפשוטה מורידה אות תחילית אחת. במסמך כתוב ״והקבצים״, ובשאלה כתוב ״קבצים״. האם BM25 ימצא התאמה במילה הזאת?
+
+</Question>
+
+</Step>
+
+<Step id="measure" title="מודדים כל שלב בנפרד">
+
+**<bdi>Recall@k</bdi>** שואל אם המסמך הנכון נמצא בין k הראשונים. **MRR** הוא ממוצע של אחד חלקי המקום שלו: מקום 1 שווה 1, מקום 2 שווה 0.5.
+
+```python
+def evaluate(search, dataset, k=3):
+    recall = mrr = 0.0
+    for query, relevant in dataset:
+        results = search(query)
+        if relevant in results[:k]:
+            recall += 1
+        if relevant in results:
+            mrr += 1 / (results.index(relevant) + 1)
+    return recall / len(dataset), mrr / len(dataset)
+```
+
+על שש שאלות הדוגמה, המעבר מחיפוש וקטורי ל־RRF מעלה את <bdi>Recall@3</bdi> מ־0.83 ל־1.00, אבל את ה־MRR רק מ־0.79 ל־0.81. המיזוג הביא את המסמכים, לא סידר אותם. ה־Reranker הוא שמעלה את ה־MRR ל־1.00, עם ציונים שנכתבו ביד. <mark>אם מודדים רק את הסוף, לא יודעים איזה שלב לתקן</mark>.
+
+בסט אמיתי צריך עשרות שאלות לפחות, עם מיקס של קודים, ניסוחים חופשיים ושאלות בלי תשובה. על שש שאלות, שינוי בשאלה אחת מזיז את Recall ב־0.17.
+
+### טעויות נפוצות
+
+<div class="table">
+
+| מה רואים | למה | מה עושים |
+|---|---|---|
+| המשקל הווקטורי לא משפיע | חיברו ציונים גולמיים ו־BM25 השתלט | RRF, או נרמול לפני החיבור |
+| Reranker טוב לא משפר | המסמך הנכון לא הגיע אליו | לבדוק <bdi>Recall@N</bdi> לפני ה־Reranker |
+| קטעים ארוכים מקבלים ציון נמוך | הטקסט נחתך באורך המרבי של המודל | למדוד Tokens ולהקטין Chunks |
+| מונחים מדויקים לא נמצאים | האינדקס והשאלה עברו Tokenization שונה | אותה פונקציה בשני הצדדים |
+| מעט תוצאות, או מסמך אסור | סינון הרשאות אחרי החיפוש, או בכלל לא | לסנן לפי הרשאה בתוך שני החיפושים, לפני המיזוג |
+
+</div>
+
+<Question
+  id="q-measure"
+  options={[
+    { text: 'BM25', why: 'ב־95% מהשאלות המסמך הנכון כבר הגיע ל־50 המועמדים. שיפור החיפוש יכול לעזור רק ב־5% הנותרים.' },
+    { text: 'מודל ה־Embeddings', why: 'ב־95% מהשאלות המסמך הנכון כבר הגיע ל־50 המועמדים. הפער הגדול נוצר אחרי המיזוג.' },
+    { text: 'שלב ה־Reranker', why: 'המסמך הנכון הגיע כמעט תמיד, אבל לא עלה לחמשת הראשונים. בודקים למשל אם הטקסט נחתך, ואם המודל מתאים לשפה.', correct: true },
+  ]}
+>
+
+דוגמה: <bdi>Recall@50</bdi> אחרי המיזוג הוא 0.95, ו־<bdi>Recall@5</bdi> אחרי ה־Reranker הוא 0.60. איפה מתחילים לבדוק?
+
+</Question>
+
+</Step>
+
+<Step id="interview" title="ראיון ומשימת בית">
+
+{/* 3ב: כאן נכנסת סימולציית System Design, עם השעון והמחוון. */}
+### שאלות ראיון
+
+ענו בקול לפני שפותחים.
+
+<Reveal title="מתי לא הייתם מוסיפים Hybrid Search?">
+
+כשהמדידה מראה שחיפוש אחד מספיק. חיפוש נוסף הוא עוד אינדקס לתחזק ועוד מקום לתקלות. בקורפוס קטן מאוד אפשר לפעמים לתת ל־LLM את כל המסמכים.
+
+</Reveal>
+<Reveal title="ה־RAG עונה לא נכון. איך תדעו אם הבעיה בחיפוש?">
+
+בודקים אם הקטע הנכון הגיע ל־Prompt. אם לא, הולכים אחורה: Recall אחרי ה־Reranker, אחרי המיזוג ובכל חיפוש. אם הגיע והתשובה שגויה, הבעיה ב־Prompt או במודל.
+
+</Reveal>
+<Reveal title="ה־Reranker הוסיף 400 אלפיות שנייה. מה עושים?">
+
+קודם מודדים את <bdi>Recall@N</bdi> ומקטינים N אם אפשר. אחר כך Batch, קיצור קטעים, מודל קטן יותר, Quantization או GPU. אפשר גם לדלג על הדירוג בשאלות של קוד מדויק. אחרי כל שינוי מודדים איכות מחדש.
+
+</Reveal>
+
+<Deep title="למה RRF יכול להוריד את איכות החיפוש הטוב?">
+
+המשקל שווה גם כשרשימה אחת חלשה. מסמך בינוני שמופיע בשתי הרשימות יכול לעקוף מסמך מצוין שמופיע רק באחת. פתרונות: משקל לכל רשימה, סינון תוצאות חלשות לפני המיזוג, ו־Reranker אחריו.
+
+</Deep>
+<Deep title="איך תוכיחו ששיפור של 2% הוא אמיתי?">
+
+משווים את שתי הגרסאות על אותן שאלות, ומחשבים Paired Bootstrap: דוגמים שאלות עם החזרה, מחשבים את ההפרש בכל פעם ובודקים אם רווח הסמך כולל אפס. בנוסף עוברים ידנית על השאלות שהשתנו.
+
+</Deep>
+
+### האלגוריתמים שמתחברים לפרק: Heap ו־Top-K
+
+מנוע חיפוש לא ממיין מיליון ציונים כדי להחזיר עשרה. פתרו ב־LeetCode, והסבירו למה Heap בגודל k עולה <bdi dir="ltr">O(n log k)</bdi>:
+
+- 215, ‏Kth Largest Element in an Array
+- 347, ‏Top K Frequent Elements
+- 23, ‏Merge k Sorted Lists: אותו רעיון כמו איחוד תוצאות מכמה שרתי חיפוש
+
+### משימת בית: חיפוש על המסמכים שלכם
+
+זה השלב השני בפרויקט ה־RAG, בפורמט של משימת בית מראיון. הקציבו 6 שעות, כולל ה־README. אין כאן פתרון, כדי שתוכלו להסביר כל החלטה שקיבלתם.
+
+הדרישות:
+
+1. לפחות 50 קטעים מתחום שאתם מכירים.
+2. ‏30 שאלות עם הקטע הנכון: 10 עם מונח מדויק, 15 בניסוח חופשי ו־5 בלי תשובה.
+3. טבלה של <bdi>Recall@5</bdi> ו־MRR לארבע גרסאות: BM25, וקטורי, RRF ו־RRF עם Reranker.
+4. זמן תגובה חציוני ואחוזון 95 לכל גרסה.
+5. ניתוח של שלוש שאלות שנכשלו: באיזה שלב ולמה.
+6. בדיקות אוטומטיות ופקודה אחת שמריצה הכול.
+
+<Reveal title="רמז 1: מאיפה להתחיל">
+
+כתבו את השאלות לפני שאתם מריצים חיפוש כלשהו. אחרת תכתבו בלי לשים לב שאלות שהמערכת כבר יודעת לענות עליהן.
+
+</Reveal>
+<Reveal title="רמז 2: שאלות בלי תשובה">
+
+Recall לא מוגדר עבורן. חשבו עליהן בנפרד: איזה ציון Reranker מתחת לסף אמור להחזיר ״לא נמצא״?
+
+</Reveal>
+<Reveal title="רמז 3: מה להראות ב־README">
+
+פתחו בטבלת התוצאות ובכישלון אחד שהבנתם, ורק אחר כך בהוראות ההתקנה.
+
+</Reveal>
+
+### אחרי ההגשה: ההגנה
+
+ענו בקול, בשתי דקות לכל שאלה: למה בחרתם ב־N הזה? מה היה נשבר עם פי 100 מסמכים? מה הייתם עושים עם יום נוסף?
+
+### כלים ומקורות
+
+העקרונות בפרק יציבים. הקטע הזה מתיישן מהר, ונכון לדצמבר 2026.
+
+- [<bdi>bge-reranker-v2-m3</bdi>](https://huggingface.co/BAAI/bge-reranker-v2-m3): ‏Reranker פתוח ורב־לשוני. בדקו אותו על עברית לפני שבוחרים.
+- [Sentence Transformers, ‏Retrieve & Re-Rank](https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html): הדוגמה הרשמית לצינור הזה.
+- [<bdi>Cormack, Clarke, Büttcher (2009)</bdi>](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf): המאמר המקורי על RRF, שני עמודים.
+- [Elastic על Hybrid Retrieval](https://www.elastic.co/search-labs/blog/improving-information-retrieval-elastic-stack-hybrid): ניסויים על k ועל שילוב ציונים.
+
+</Step>

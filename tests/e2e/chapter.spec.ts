@@ -1,0 +1,239 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const path = './chapters/31-hybrid-search/';
+const steps = [
+  ['why', 'למה שני חיפושים'],
+  ['bm25', 'BM25'],
+  ['rrf', 'מיזוג עם RRF'],
+  ['rerank', 'Reranking'],
+  ['hebrew', 'חיפוש בעברית'],
+  ['measure', 'מדידה וטעויות'],
+  ['interview', 'ראיון ומשימת בית'],
+] as const;
+
+const step = (page: Page, id: string) => page.locator(`section#${id}`);
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+async function checkQuestions(page: Page, open: (id: string) => Promise<unknown>) {
+  for (const [id] of steps.slice(0, 6)) {
+    await open(id);
+    const question = step(page, id).locator('.question');
+    const radios = question.getByRole('radio');
+    const why = question.locator('.why');
+    await expect(radios).toHaveCount(3);
+    await expect(why).toHaveCount(3);
+    await expect(question.locator('input:checked')).toHaveCount(0);
+    await expect(question.locator('.why:visible')).toHaveCount(0);
+    await expect(question.locator('.hint')).toBeVisible();
+    for (const i of [0, 1, 2]) {
+      await radios.nth(i).check();
+      await expect(question.locator('input:checked')).toHaveCount(1);
+      await expect(question.locator('.why:visible')).toHaveCount(1);
+      await expect(why.nth(i)).toBeVisible();
+      await expect(why.nth(i)).toHaveText(/^\s*(נכון|עוד לא)\. \S/);
+      await expect(question.locator('.hint')).toBeHidden();
+      await expect(question.locator('.option').nth(i)).toHaveCSS('background-color', 'rgb(27, 23, 64)');
+      const options = (await question.locator('.options').boundingBox())!;
+      expect((await why.nth(i).boundingBox())!.y).toBeGreaterThanOrEqual(options.y + options.height);
+      expect((await question.locator('.option').nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(why.filter({ hasText: /^\s*נכון\./ })).toHaveCount(1);
+  }
+  // כל שאלה שמרה את הבחירה שלה.
+  await expect(page.locator('.question input:checked')).toHaveCount(6);
+}
+
+async function checkSelfTest(page: Page) {
+  const box = step(page, 'why').locator('h2 + details');
+  await expect(box).not.toHaveAttribute('open');
+  await expect(box.locator('details').first()).toBeHidden();
+  await box.locator('> summary').click();
+  await expect(box.locator('details:visible')).toHaveCount(3);
+  await expect(box.locator('details[open]')).toHaveCount(0);
+}
+
+test('כל צעד ברשימה קיים בדף, באותו סדר', async ({ page }) => {
+  await page.goto(path);
+  expect(await page.locator('.step').evaluateAll((all) => all.map(({ id }) => id))).toEqual(steps.map(([id]) => id));
+  await expect(page.locator('aside li a')).toHaveText(steps.map(([, name]) => name));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('פרק 31: Hybrid Search ו־Reranking');
+});
+
+test('מעבר בין כל הצעדים, עם מצב, פוקוס ו"אחורה"', async ({ page }) => {
+  await page.goto(path);
+  for (const [i, [id]] of steps.entries()) {
+    await expect(page.locator('.step:visible')).toHaveCount(1);
+    await expect(step(page, id)).toBeVisible();
+    await expect(page.locator('.position')).toHaveText(`צעד ${i + 1} מתוך 7`);
+    await expect(page.locator('.bar .done')).toHaveCount(i);
+    await expect(page.getByText('הושלם', { exact: true })).toHaveCount(i);
+    await expect(page.locator('[aria-current="step"]')).toHaveText(steps[i]![1]);
+    await expect(page.locator('.neighbors')).toBeVisible({ visible: i === 6 });
+    // כל הצעדים מתחילים באותו גובה כמו רשימת הצד.
+    const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
+    expect(await top('.step.current')).toBeCloseTo(await top('aside'), 0);
+    if (i > 0) await expect(step(page, id).locator('h2')).toBeFocused();
+    const next = page.getByRole('link', { name: 'לצעד הבא' });
+    if (i < 6) await next.click();
+    else await expect(next).toBeHidden();
+  }
+  await page.goBack();
+  await expect(step(page, 'measure')).toBeVisible();
+  await page.reload();
+  await expect(step(page, 'measure')).toBeVisible();
+  await expect(page.getByText('הושלם', { exact: true })).toHaveCount(0);
+});
+
+test('כתובת ישירה, רשימת הצד במקלדת וקישור בין צעדים', async ({ page }) => {
+  await page.goto(`${path}#bm25`);
+  await expect(page.locator('.step:visible')).toHaveAttribute('id', 'bm25');
+  await step(page, 'bm25').getByRole('link', { name: 'צעד על חיפוש בעברית' }).click();
+  await expect(page.locator('.step:visible')).toHaveAttribute('id', 'hebrew');
+  const link = page.getByRole('link', { name: 'מיזוג עם RRF' });
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.step:visible')).toHaveAttribute('id', 'rrf');
+  await expect(step(page, 'rrf').locator('h2')).toBeFocused();
+});
+
+test('שאלות הסיום', async ({ page }) => {
+  await page.goto(path);
+  await checkQuestions(page, (id) => page.locator(`aside a[href="#${id}"]`).click());
+});
+
+test('שאלת סיום במקלדת, עם פוקוס גלוי', async ({ page }) => {
+  await page.goto(`${path}#rrf`);
+  const radios = step(page, 'rrf').getByRole('radio');
+  await radios.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(radios.nth(1)).toBeChecked();
+  await expect(radios.nth(1)).toBeFocused();
+  await expect(radios.nth(1).locator('+ span')).toHaveCSS('outline-style', 'solid');
+  await expect(step(page, 'rrf').locator('.why:visible')).toHaveText(/^\s*עוד לא\./);
+});
+
+test('בדיקה עצמית: קטע אחד סגור בראש צעד 1, בעכבר ובמקלדת', async ({ page }) => {
+  await page.goto(path);
+  await checkSelfTest(page);
+  await page.reload();
+  const summary = page.getByText('בדיקה עצמית: אפשר לדלג?');
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(step(page, 'why').locator('h2 + details')).toHaveAttribute('open');
+});
+
+test('טיוטה: noindex, בלי קישור בתוכן העניינים, וההערה על המודלים מופיעה', async ({ page }) => {
+  await page.goto(path);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await expect(page.getByText('טיוטה.')).toBeVisible();
+  await expect(step(page, 'rerank')).toContainText('המודלים האמיתיים עוד לא הורצו');
+  for (const other of ['./', './toc/']) {
+    await page.goto(other);
+    await expect(page.locator('a[href*="/chapters/"]')).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  }
+});
+
+test('אין קודים של תווי כיוון או תגיות כטקסט גלוי', async ({ page }) => {
+  for (const address of [path, './toc/', './']) {
+    await page.goto(address);
+    const text = (await page.locator('body').textContent())!;
+    expect(text).not.toMatch(/\\u200[a-f0-9]|&(rlm|lrm|#\w+);|<\/?(bdi|mark)/i);
+  }
+});
+
+test('העתקת קוד', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'הרשאת לוח קיימת רק ב-Chromium');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(`${path}#rrf`);
+  await step(page, 'rrf').getByRole('button', { name: 'העתקה' }).click();
+  await expect(step(page, 'rrf').getByRole('button', { name: 'הועתק' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^from collections import defaultdict\n/);
+});
+
+for (const width of [375, 1280]) {
+  for (const dark of [false, true]) {
+    test(`${width}px, ${dark ? 'כהה' : 'בהיר'}: אין גלילה לרוחב, וגודל הכותרת`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [id] of steps) {
+        await page.goto(`${path}#${id}`);
+        if (dark) await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+        await expect(step(page, id).locator('h2')).toHaveCSS('font-size', width === 375 ? '34px' : '40px');
+        for (const details of await page.locator('.step.current details').all()) {
+          await details.evaluate((element) => ((element as HTMLDetailsElement).open = true));
+        }
+        expect(await overflow(page)).toBe(0);
+      }
+    });
+  }
+}
+
+test('בטלפון רשימת הצעדים סגורה, ונפתחת בעכבר ובמקלדת', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(path);
+  const list = page.locator('aside ol');
+  const summary = page.getByText('כל הצעדים', { exact: true });
+  await expect(page.locator('.position')).toHaveText('צעד 1 מתוך 7');
+  await expect(page.locator('.bar')).toBeVisible();
+  await expect(list).toBeHidden();
+  await expect(step(page, 'why').locator('h2')).toBeInViewport();
+  expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await summary.click();
+  await expect(list.locator('a:visible')).toHaveCount(7);
+  await list.getByRole('link', { name: 'Reranking' }).click();
+  await expect(step(page, 'rerank')).toBeVisible();
+  await expect(page.locator('.position')).toHaveText('צעד 4 מתוך 7');
+  await expect(list).toBeHidden();
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(list).toBeVisible();
+});
+
+test('במחשב הרשימה תמיד פתוחה, גם אחרי שינוי רוחב', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(path);
+  const list = page.locator('aside ol');
+  const summary = page.getByText('כל הצעדים', { exact: true });
+  await expect(list).toBeVisible();
+  await expect(summary).toBeHidden();
+  // 909 הוא הרוחב האחרון שבו הרשימה מעל התוכן, ו-910 הראשון שבו היא לצידו.
+  for (const [width, beside] of [[909, false], [910, true]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(list).toBeVisible({ visible: beside });
+    await expect(summary).toBeVisible({ visible: !beside });
+    const aside = (await page.locator('aside').boundingBox())!;
+    const body = (await page.locator('.chapter > .body').boundingBox())!;
+    expect(body.y < aside.y + aside.height).toBe(beside);
+  }
+});
+
+test.describe('בלי JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const width of [375, 1280]) {
+    test(`${width}px: רשימת הצעדים מוצגת`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(path);
+      await expect(page.locator('aside li a:visible')).toHaveCount(7);
+    });
+  }
+
+  test('כל הצעדים ברצף, ובלי פקדים שלא עובדים', async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator('.step:visible')).toHaveCount(7);
+    await expect(page.locator('.neighbors')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'לצעד הבא' })).toBeHidden();
+    await expect(page.locator('.bar')).toBeHidden();
+    await expect(page.locator('.copy')).toHaveCount(0);
+    await page.locator('aside a[href="#hebrew"]').click();
+    await expect(step(page, 'hebrew').locator('h2')).toBeInViewport();
+  });
+
+  test('שאלות הסיום והבדיקה העצמית עובדות', async ({ page }) => {
+    await page.goto(path);
+    await checkQuestions(page, async () => {});
+    await checkSelfTest(page);
+  });
+});

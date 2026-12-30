@@ -1,0 +1,17 @@
+---
+import { getCollection, render } from 'astro:content';
+import CodeBlock from '../../components/CodeBlock.astro';
+import Chapter from '../../layouts/Chapter.astro';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('chapters');
+  return entries.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+---
+
+<Chapter chapter={entry.data}>
+  <Content components={{ pre: CodeBlock }} />
+</Chapter>
