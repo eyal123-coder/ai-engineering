@@ -1,0 +1,175 @@
+---
+import { rrfDuel } from '../lib/search';
+
+// נקודת הפתיחה של המחוונים. הסקריפט ממשיך ממנה.
+const start = { rank: 5, k: 60 };
+const { both, single } = rrfDuel(start.rank, start.k);
+---
+
+<section class="sliders" aria-labelledby="rrf-try">
+  <h3 id="rrf-try">נסו: מתי הסכמה מפסיקה לנצח?</h3>
+  <p class="intro">מסמך א׳ נמצא בשתי הרשימות. מסמך ב׳ ראשון ברשימה אחת וחסר בשנייה.</p>
+
+  <div class="live">
+    <div class="controls">
+      <label>
+        <span>המקום של א׳ בשתי הרשימות <b class="value" aria-hidden="true">{start.rank}</b></span>
+        <input type="range" name="rank" min="1" max="10" value={start.rank} autocomplete="off" />
+      </label>
+      <label>
+        <span>k <b class="value" aria-hidden="true">{start.k}</b></span>
+        <input type="range" name="k" min="1" max="60" value={start.k} autocomplete="off" />
+      </label>
+    </div>
+    <div class="result" data-doc="both">
+      <span class="name">מסמך א׳</span>
+      <span class="track"><i></i></span>
+      <span class="score" dir="ltr">{both.toFixed(4)}</span>
+    </div>
+    <div class="result" data-doc="single">
+      <span class="name">מסמך ב׳</span>
+      <span class="track"><i></i></span>
+      <span class="score" dir="ltr">{single.toFixed(4)}</span>
+    </div>
+    <p class="verdict" aria-live="polite"></p>
+  </div>
+
+  <p class="static">
+    המחוונים צריכים JavaScript. דוגמה אחת: עם <bdi dir="ltr">k = {start.k}</bdi>, מקום {start.rank} בשתי הרשימות נותן {
+      both.toFixed(4)
+    }, ומקום 1 ברשימה אחת נותן {single.toFixed(4)}. מסמך ב׳ מנצח רק כש־k קטן מהמקום של א׳ פחות 2.
+  </p>
+</section>
+
+<script>
+  import { rrfDuel } from '../lib/search';
+
+  const verdicts = {
+    both: 'מסמך א׳ מנצח: ההסכמה חזקה מהמקום הראשון.',
+    single: 'מסמך ב׳ מנצח: עם k נמוך, המקום הראשון חזק מההסכמה.',
+    tie: 'שוויון מדויק.',
+  };
+
+  for (const root of document.querySelectorAll('.sliders')) {
+    const inputs = [...root.querySelectorAll('input')];
+    const verdict = root.querySelector('.verdict')!;
+
+    const draw = () => {
+      const [rank, k] = inputs.map((input) => input.valueAsNumber) as [number, number];
+      const duel = rrfDuel(rank, k);
+      const top = Math.max(duel.both, duel.single);
+      for (const input of inputs) {
+        input.closest('label')!.querySelector('.value')!.textContent = input.value;
+      }
+      for (const doc of ['both', 'single'] as const) {
+        const row = root.querySelector(`[data-doc="${doc}"]`)!;
+        row.querySelector('i')!.style.width = `${(duel[doc] / top) * 100}%`;
+        row.querySelector('.score')!.textContent = duel[doc].toFixed(4);
+      }
+      // רק כשהמנצח משתנה, כדי שקורא מסך לא יחזור על אותו משפט בכל תזוזה.
+      const text = verdicts[duel.winner];
+      if (verdict.textContent !== text) verdict.textContent = text;
+    };
+
+    root.addEventListener('input', draw);
+    draw();
+  }
+</script>
+
+<style>
+  .sliders {
+    margin-block: 30px;
+    padding-block-start: 16px;
+    border-block-start: 2px solid var(--ink);
+  }
+
+  .sliders h3 {
+    margin: 0 0 var(--space-1);
+  }
+
+  .intro,
+  .static {
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+    margin-block-end: 20px;
+  }
+
+  label {
+    flex: 1 1 240px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  label span {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  input {
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    accent-color: var(--ink);
+    cursor: pointer;
+  }
+
+  .result {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-block-end: var(--space-2);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .name {
+    flex: 0 0 70px;
+  }
+
+  .track {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .track i {
+    display: block;
+    height: 30px;
+    background: var(--blue);
+  }
+
+  [data-doc='single'] i {
+    background: var(--red);
+  }
+
+  .score {
+    flex: 0 0 60px;
+    text-align: left;
+  }
+
+  .verdict {
+    min-height: 1.65em;
+    margin: 12px 0 0;
+    font-weight: 700;
+  }
+
+  .static {
+    display: none;
+  }
+
+  @media (scripting: none) {
+    .live {
+      display: none;
+    }
+
+    .static {
+      display: block;
+    }
+  }
+</style>

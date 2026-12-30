@@ -103,6 +103,32 @@ test('שאלות הסיום', async ({ page }) => {
   await checkQuestions(page, (id) => page.locator(`aside a[href="#${id}"]`).click());
 });
 
+test('המחוונים בצעד RRF: ציונים, שוויון ומנצח', async ({ page }) => {
+  await page.goto(`${path}#rrf`);
+  const box = step(page, 'rrf').locator('.sliders');
+  const rank = box.getByRole('slider', { name: 'המקום של א׳ בשתי הרשימות' });
+  const k = box.getByRole('slider', { name: 'k', exact: true });
+  const bar = async (doc: string) => (await box.locator(`[data-doc="${doc}"] i`).boundingBox())!.width;
+  await expect(box.locator('.score')).toHaveText(['0.0308', '0.0164']);
+  await expect(box.locator('.verdict')).toHaveText('מסמך א׳ מנצח: ההסכמה חזקה מהמקום הראשון.');
+  expect((await bar('single')) / (await bar('both'))).toBeCloseTo(65 / 122, 2);
+
+  await k.fill('3');
+  await expect(box.locator('.value')).toHaveText(['5', '3']);
+  await expect(box.locator('.score')).toHaveText(['0.2500', '0.2500']);
+  await expect(box.locator('.verdict')).toHaveText('שוויון מדויק.');
+
+  // Home מביא למינימום בשני הדפדפנים, בלי תלות בכיוון הדף.
+  await k.focus();
+  await page.keyboard.press('Home');
+  await expect(k).toHaveValue('1');
+  await expect(k).toHaveCSS('outline-style', 'solid');
+  await expect(box.locator('.score')).toHaveText(['0.3333', '0.5000']);
+  await expect(box.locator('.verdict')).toHaveText('מסמך ב׳ מנצח: עם k נמוך, המקום הראשון חזק מההסכמה.');
+  await expect(box.locator('.static')).toBeHidden();
+  for (const slider of [rank, k]) expect((await slider.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
 test('שאלת סיום במקלדת, עם פוקוס גלוי', async ({ page }) => {
   await page.goto(`${path}#rrf`);
   const radios = step(page, 'rrf').getByRole('radio');
@@ -229,6 +255,12 @@ test.describe('בלי JavaScript', () => {
     await expect(page.locator('.copy')).toHaveCount(0);
     await page.locator('aside a[href="#hebrew"]').click();
     await expect(step(page, 'hebrew').locator('h2')).toBeInViewport();
+  });
+
+  test('במקום המחוונים מוצג משפט הסבר', async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator('.sliders input:visible')).toHaveCount(0);
+    await expect(page.locator('.sliders .static')).toBeVisible();
   });
 
   test('שאלות הסיום והבדיקה העצמית עובדות', async ({ page }) => {

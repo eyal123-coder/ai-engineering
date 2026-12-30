@@ -22,6 +22,7 @@ import Deep from '../../components/Deep.astro';
 import Meta from '../../components/Meta.astro';
 import Question from '../../components/Question.astro';
 import Reveal from '../../components/Reveal.astro';
+import RrfSliders from '../../components/RrfSliders.astro';
 import Step from '../../components/Step.astro';
 
 <Step id="why" title="כל חיפוש עיוור למשהו אחר">
@@ -182,7 +183,9 @@ class BM25:
 
 מסמך ששתי השיטות מצאו גובר על מסמך שרק אחת מהן שמה ראשון. זו ההנחה מאחורי RRF: <mark>הסכמה בין שיטות שונות היא סימן לרלוונטיות</mark>.
 
-{/* 3ב: להחזיר את ההזמנה לבחור את השאלה במעבדה, ולהוסיף את המחוונים מ-Main. */}
+<RrfSliders />
+
+{/* 3ב: להחזיר את ההזמנה לבחור את השאלה במעבדה. */}
 זו גם החולשה שלו. בשאלה ״איך מחזירים קובץ שמחקתי בטעות״, המסמך ״מחיקה לצמיתות״ נמצא בשתי הרשימות, ולכן עוקף את המסמך הנכון.
 
 ### הקוד
