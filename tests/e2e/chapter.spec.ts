@@ -115,6 +115,9 @@ test('המעבדה: בחירת שאלה, מחוונים, תחיליות ומדד
   await expect(metrics('rrf')).toHaveText(['1.00', '0.81']);
   await expect(metrics('rerank')).toHaveText(['1.00', '1.00']);
 
+  await expect(lab.locator('.cost')).toContainText('עד 20 אלפיות שנייה');
+  await expect(lab.locator('.cost')).toContainText('MRR של 1.00');
+
   // צעד 5: הורדת תחיליות מוסיפה מסמכי שגיאה.
   await lab.getByRole('checkbox', { name: 'להוריד תחיליות בעברית ב־BM25' }).check();
   await expect(list('bm25')).toHaveCount(4);
@@ -131,6 +134,8 @@ test('המעבדה: בחירת שאלה, מחוונים, תחיליות ומדד
   await lab.getByRole('slider', { name: 'מועמדים ל־Reranker' }).fill('1');
   expect(await list('rerank').allTextContents()).toEqual(await list('rrf').allTextContents());
   await expect(metrics('rerank')).toHaveText(['1.00', '0.81']);
+  await expect(lab.locator('.cost')).toContainText('עד 4 אלפיות שנייה');
+  await expect(lab.locator('.cost')).toContainText('MRR של 0.81 אחרי ה־Reranker, לעומת 0.81 אחרי RRF');
   await expect(lab.locator('button.skipped')).toHaveCount((await list('rrf').count()) - 1);
   await expect(list('rerank').nth(1)).toHaveAccessibleName(/לא הועבר ל־Reranker$/);
 
@@ -249,16 +254,12 @@ test('בדיקה עצמית: קטע אחד סגור בראש צעד 1, בעכב�
   await expect(step(page, 'why').locator('h2 + details')).toHaveAttribute('open');
 });
 
-test('טיוטה: noindex, בלי קישור בתוכן העניינים, וההערה על המודלים מופיעה', async ({ page }) => {
+test('פרק מוכן: מופיע במנועי חיפוש, בלי "טיוטה", וההערה על המודלים נשארת', async ({ page }) => {
   await page.goto(path);
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
-  await expect(page.getByText('טיוטה.')).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await expect(page.getByText('טיוטה.')).toHaveCount(0);
+  await expect(step(page, 'why')).toContainText('איפה פוגשים את זה:');
   await expect(step(page, 'rerank')).toContainText('המודלים האמיתיים עוד לא הורצו');
-  for (const other of ['./', './toc/']) {
-    await page.goto(other);
-    await expect(page.locator('a[href*="/chapters/"]')).toHaveCount(0);
-    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-  }
 });
 
 test('אין קודים של תווי כיוון או תגיות כטקסט גלוי', async ({ page }) => {

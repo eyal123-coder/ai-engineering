@@ -76,6 +76,9 @@ describe('מעבדת פרק 31', () => {
       expect(rerank).toEqual(rrf);
     }
     expect(rounded(options)[3]).toEqual(['1.00', '0.81']);
+    // שלושה מועמדים הם המספר הקטן ביותר שמחזיר MRR של 1.00.
+    const mrr = [2, 3, 4, 8].map((candidates) => rounded({ ...defaults, candidates })[3]![1]);
+    expect(mrr).toEqual(['0.89', '1.00', '1.00', '1.00']);
   });
 
   it('צעד 5: הורדת תחיליות מוסיפה מסמכי שגיאה, והמדדים לא משתפרים', () => {

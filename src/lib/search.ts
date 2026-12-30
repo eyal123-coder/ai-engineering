@@ -53,6 +53,9 @@ const MIN_SIMILARITY = 0.3;
 const VECTOR_TOP_K = 8;
 const UNKNOWN_SCORE = 0.02;
 
+/** הנחה ולא מדידה: אלפיות שנייה לדירוג מועמד אחד, בלי Batch. זה המספר מצעד 4 בפרק. */
+export const RERANK_MS = 4;
+
 export function tokenize(text: string, strip = false): string[] {
   const tokens = text.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*|[א-ת]+/g) ?? [];
   if (!strip) return tokens;

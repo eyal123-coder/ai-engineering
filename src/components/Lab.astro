@@ -1,6 +1,6 @@
 ---
 import { docs, queries } from '../data/lab-31';
-import { evaluate, stages } from '../lib/search';
+import { evaluate, RERANK_MS, stages } from '../lib/search';
 import Slider from './Slider.astro';
 
 // נקודת הפתיחה. הסקריפט קורא את ההגדרות מהפקדים.
@@ -13,6 +13,9 @@ const columns = [['bm25', 'vector'], ['rrf'], ['rerank']] as const;
 
 <section class="lab" aria-labelledby="lab">
   <h3 id="lab" tabindex="-1">מעבדה: עקבו אחרי המסמך הנכון</h3>
+  <p>
+    <b>איפה פוגשים את זה:</b> לפני שמוסיפים שלב לצינור, בודקים כמה הוא משפר את האיכות וכמה זמן הוא מוסיף לכל שאלה.
+  </p>
   <p class="intro">
     המסמכים והשאלות הומצאו, והווקטורים וציוני ה־Reranker נכתבו ביד. הדירוגים והמדדים מחושבים בדפדפן.
   </p>
@@ -44,6 +47,11 @@ const columns = [['bm25', 'vector'], ['rrf'], ['rerank']] as const;
 
     <p class="places">
       המסמך הנכון: ב־RRF <b data-place="rrf"></b>, ב־Reranker <b data-place="rerank"></b>.
+    </p>
+
+    <p class="cost">
+      <b>המחיר:</b> עד <b data-cost></b> אלפיות שנייה של דירוג לכל שאלה. <b>התמורה:</b> <bdi>MRR</bdi> של <b data-gain></b> אחרי ה־Reranker, לעומת <b data-base></b> אחרי RRF.
+      <span>הזמן הוא הנחה ולא מדידה: {RERANK_MS} אלפיות שנייה לכל מועמד, בלי Batch.</span>
     </p>
 
     <p class="legend">
@@ -95,7 +103,7 @@ const columns = [['bm25', 'vector'], ['rrf'], ['rerank']] as const;
 
 <script>
   import { docs, queries } from '../data/lab-31';
-  import { evaluate, search, stages, type Options, type Rankings, type Stage } from '../lib/search';
+  import { evaluate, RERANK_MS, search, stages, type Options, type Rankings, type Stage } from '../lib/search';
 
   /** כמה מסמכים מוצגים בכל רשימה. */
   const SHOWN: Record<Stage, number> = { bm25: 5, vector: 5, rrf: 10, rerank: 10 };
@@ -213,6 +221,9 @@ const columns = [['bm25', 'vector'], ['rrf'], ['rerank']] as const;
       recall!.textContent = metrics[stage].recall.toFixed(2);
       mrr!.textContent = metrics[stage].mrr.toFixed(2);
     }
+    root.querySelector('[data-cost]')!.textContent = String(current.candidates * RERANK_MS);
+    root.querySelector('[data-gain]')!.textContent = metrics.rerank.mrr.toFixed(2);
+    root.querySelector('[data-base]')!.textContent = metrics.rrf.mrr.toFixed(2);
     drawSelection();
   }
 
@@ -352,6 +363,16 @@ const columns = [['bm25', 'vector'], ['rrf'], ['rerank']] as const;
     .places {
       display: block;
     }
+  }
+
+  .cost {
+    margin-block: var(--space-2) var(--space-3);
+    font-size: 16px;
+  }
+
+  .cost span {
+    display: block;
+    color: var(--soft);
   }
 
   .legend {

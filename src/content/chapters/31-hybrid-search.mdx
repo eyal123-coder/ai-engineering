@@ -6,8 +6,8 @@ level: junior
 prerequisites: [29, 30]
 readMinutes: 40
 practiceMinutes: 80
-updated: 2026-12-25
-status: draft
+updated: 2026-12-30
+status: ready
 steps:
   - { id: why, name: "למה שני חיפושים" }
   - { id: bm25, name: "BM25" }
@@ -52,6 +52,8 @@ import { debug, fuse, ndcg } from '../../data/tasks-31';
 
 </Reveal>
 </Reveal>
+
+**איפה פוגשים את זה:** בכל מוצר שמחפש במסמכים, למשל עוזר פנימי לעובדים, מרכז תמיכה או RAG. **ההחלטה:** האם חיפוש אחד מספיק, או שהשיפור באיכות מצדיק חיפוש שני ו־Reranker, במחיר של עוד אינדקס לתחזק וזמן תגובה ארוך יותר.
 
 שני מנועי חיפוש שטועים במקומות שונים, מיזוג אחד ושופט אחד. בחרו שאלה [במעבדה](#lab) ועקבו אחרי המסמך הנכון, מהחיפוש ועד הדירוג הסופי.
 
@@ -212,7 +214,7 @@ k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <
 
 הערך 60 מגיע מהמאמר המקורי ואינו חוק. ב[ניסוי של Elastic](https://www.elastic.co/search-labs/blog/improving-information-retrieval-elastic-stack-hybrid) יצא דווקא <bdi dir="ltr">k = 20</bdi>, אבל הפער בין ההגדרה הטובה לגרועה היה כ־5% בלבד.
 
-החלופה היא לנרמל את הציונים ולחבר אותם עם משקל α. באותו ניסוי, על אחד המאגרים, זה עקף את RRF אחרי כיול על כ־40 שאלות מתויגות. המשקל הטוב השתנה בין מאגרים. כלל עבודה: בלי תיוג, RRF. עם סט בדיקה מייצג, כדאי להשוות.
+החלופה היא לנרמל את הציונים ולחבר אותם עם משקל α. באותו ניסוי זה עקף את RRF אחרי כיול על כ־40 שאלות מתויגות, והמספר השתנה מעט בין המאגרים. המשקל הטוב השתנה מאוד ממאגר למאגר. כלל עבודה: בלי תיוג, RRF. עם סט בדיקה מייצג, כדאי להשוות.
 
 </Deep>
 
@@ -284,7 +286,7 @@ k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <
 
 ההשהיה גדלה עם מספר המועמדים, וה־Recall חסום על ידו. לכן בוחרים את <bdi>N</bdi>, מספר המועמדים, במדידה: מגדילים עד שה־<bdi>Recall@N</bdi> מפסיק לעלות או עד שנגמר תקציב הזמן.
 
-נסו [במעבדה](#lab) להוריד את מספר המועמדים ל־1. ה־Reranker כבר לא יכול לשנות את הסדר, וה־MRR שלו יורד מ־1.00 ל־0.81, בדיוק כמו אחרי RRF.
+נסו [במעבדה](#lab) להוריד את מספר המועמדים ל־1. ה־Reranker כבר לא יכול לשנות את הסדר, וה־MRR שלו יורד מ־1.00 ל־0.81, בדיוק כמו אחרי RRF. אחר כך מצאו את המספר הקטן ביותר שמחזיר את ה־MRR ל־1.00. כל מועמד מעבר לו מאריך את הדירוג בלי לשפר את התוצאה בנתונים האלה.
 
 ### הקוד המלא של הצינור
 
@@ -549,11 +551,13 @@ Recall לא מוגדר עבורן. חשבו עליהן בנפרד: איזה צי
 
 ### כלים ומקורות
 
-העקרונות בפרק יציבים. הקטע הזה מתיישן מהר, ונכון לדצמבר 2026.
+העקרונות בפרק יציבים. הקטע הזה מתיישן מהר, ונבדק ב־30 בדצמבר 2026.
 
 - [<bdi>bge-reranker-v2-m3</bdi>](https://huggingface.co/BAAI/bge-reranker-v2-m3): ‏Reranker פתוח ורב־לשוני. בדקו אותו על עברית לפני שבוחרים.
-- [Sentence Transformers, ‏Retrieve & Re-Rank](https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html): הדוגמה הרשמית לצינור הזה.
+- [Sentence Transformers, ‏Retrieve & Re-Rank](https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html): ההסבר הרשמי על הצינור הזה.
+- [RRF ב־Elasticsearch](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion) וב־[OpenSearch](https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/rrf/): מימוש מוכן בתוך מנוע החיפוש. ב־Elasticsearch ברירת המחדל היא <bdi dir="ltr">k = 60</bdi>.
 - [<bdi>Cormack, Clarke, Büttcher (2009)</bdi>](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf): המאמר המקורי על RRF, שני עמודים.
 - [Elastic על Hybrid Retrieval](https://www.elastic.co/search-labs/blog/improving-information-retrieval-elastic-stack-hybrid): ניסויים על k ועל שילוב ציונים.
+- שתי משרות שמבקשות Hybrid Search ו־Reranking: [Seeking Alpha](https://www.comeet.com/jobs/seekingalpha/46.006/senior-python-ai-engineer-rag--llm-search/7D.666) ו־[dunnhumby](https://job-boards.greenhouse.io/dunnhumby/jobs/7638736003). אלה משרות בכירות, והקישורים יפסיקו לעבוד כשהן ייסגרו.
 
 </Step>

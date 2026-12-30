@@ -34,7 +34,7 @@ async function checkChoices(page: Page) {
   expect(await marked(page)).toEqual({ core: [], extra: [], highlighted: [] });
 }
 
-test('63 פרקים בלי קישור, ומשפט אחד מעל הרשימה', async ({ page }) => {
+test('63 פרקים, קישור ו"מוכן" רק לפרק 31, ומשפט אחד מעל הרשימה', async ({ page }) => {
   await page.goto('./toc/');
   const rows = page.locator('[data-chapter]');
   await expect(rows).toHaveCount(63);
@@ -42,11 +42,19 @@ test('63 פרקים בלי קישור, ומשפט אחד מעל הרשימה', a
     const text = (await rows.nth(i).textContent())!.replaceAll('\u200f', '');
     expect(text).toContain(title);
   }
-  await expect(rows.locator('a')).toHaveCount(0);
+  await expect(rows.locator('a')).toHaveCount(1);
+  await expect(page.getByText('מוכן', { exact: true })).toHaveCount(1);
+  const ready = page.locator('[data-chapter="31"]');
+  await expect(ready).toContainText('מוכן');
+  expect((await ready.getByRole('link').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const height = async (number: number) => (await page.locator(`[data-chapter="${number}"]`).boundingBox())!.height;
+  expect(await height(31)).toBeCloseTo(await height(30), 0);
   const note = page.getByText('פרקים בלי קישור טרם נכתבו');
   await expect(note).toHaveCount(1);
   expect((await note.boundingBox())!.y).toBeLessThan((await rows.first().boundingBox())!.y);
   await expect(page.getByText('טרם נכתב', { exact: true })).toHaveCount(0);
+  await ready.getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('פרק 31: Hybrid Search ו־Reranking');
 });
 
 test('חמישה פרויקטים עם שם, טווח ותיאור', async ({ page }) => {

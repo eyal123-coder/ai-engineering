@@ -1,6 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
+import { chapterUrl } from '../lib/chapters';
 import { chapters, choices, choicesOf, core, parts, projects, rtlOrder } from '../lib/curriculum';
+
+/** הקישור לכל פרק מוכן, לפי מספר הפרק. */
+const links = new Map(await Promise.all(chapters.map(async ({ number }) => [number, await chapterUrl(number)] as const)));
 
 const levels: Record<string, string> = { refresher: 'רענון', advanced: 'יתרון' };
 
@@ -75,10 +79,11 @@ ${chapter} .kind { display: inline; }`;
                   {part.chapters.map(({ number, title, level }) => (
                     <li data-chapter={number} data-choices={choicesOf(number).join(' ')}>
                       <span>{number}</span>
-                      <span>{rtlOrder(title)}</span>
+                      <span>{links.get(number) ? <a href={links.get(number)}>{rtlOrder(title)}</a> : rtlOrder(title)}</span>
                       <span class="labels">
                         <b class="kind">{core.includes(number) ? 'ליבה' : 'התמחות'}</b>
                         {levels[level] && <span>{levels[level]}</span>}
+                        {links.get(number) && <b>מוכן</b>}
                       </span>
                     </li>
                   ))}
@@ -228,6 +233,12 @@ ${chapter} .kind { display: inline; }`;
     border-block-end: 1px solid var(--line);
     font-size: 17px;
     line-height: 1.4;
+  }
+
+  /* הריפוד מגדיל את אזור הלחיצה ל-44px. הקישור inline, ולכן גובה השורה לא משתנה. */
+  ol a {
+    padding-block: 12px;
+    color: var(--ink);
   }
 
   .labels {
