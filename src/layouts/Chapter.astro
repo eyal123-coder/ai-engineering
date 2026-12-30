@@ -125,8 +125,11 @@ const neighbors = await Promise.all(
       if (index < 0) return;
       show(index);
       fitList();
-      steps[index].querySelector('h2').focus({ preventScroll: true });
-      steps[index].scrollIntoView();
+      // קישור לאמצע צעד, למשל למעבדה, מגיע לשם ולא לראש הצעד.
+      const target = document.getElementById(location.hash.slice(1)) ?? steps[index];
+      const heading = target === steps[index] ? target.querySelector('h2') : target;
+      heading.focus({ preventScroll: true });
+      target.scrollIntoView();
     }
 
     nextLink.addEventListener('click', () => done.add(current));

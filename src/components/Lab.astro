@@ -1,0 +1,510 @@
+---
+import { docs, queries } from '../data/lab-31';
+import { evaluate, stages } from '../lib/search';
+import Slider from './Slider.astro';
+
+// נקודת הפתיחה. הסקריפט קורא את ההגדרות מהפקדים.
+const start = { weight: 0.5, k: 60, candidates: 5, strip: false };
+const metrics = evaluate(queries, docs, start);
+const names = { bm25: 'BM25', vector: 'וקטורי', rrf: 'RRF', rerank: 'Reranker' };
+// BM25 והחיפוש הווקטורי רצים במקביל, ולכן הם באותו טור.
+const columns = [['bm25', 'vector'], ['rrf'], ['rerank']] as const;
+---
+
+<section class="lab" aria-labelledby="lab">
+  <h3 id="lab" tabindex="-1">מעבדה: עקבו אחרי המסמך הנכון</h3>
+  <p class="intro">
+    המסמכים והשאלות הומצאו, והווקטורים וציוני ה־Reranker נכתבו ביד. הדירוגים והמדדים מחושבים בדפדפן.
+  </p>
+
+  <div class="live">
+    <fieldset>
+      <legend>שאלת המשתמש</legend>
+      <div class="queries">
+        {
+          queries.map(({ text }, i) => (
+            <label>
+              <input type="radio" name="lab-query" value={i} checked={i === 0} autocomplete="off" />
+              <span>{text}</span>
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+
+    <div class="controls">
+      <Slider name="weight" label="משקל וקטורי" min={0} max={1} step={0.1} value={start.weight} />
+      <Slider name="k" label="k של RRF" min={1} max={100} value={start.k} />
+      <Slider name="candidates" label="מועמדים ל־Reranker" min={1} max={8} value={start.candidates} />
+    </div>
+    <label class="strip">
+      <input type="checkbox" name="strip" autocomplete="off" />
+      <span>להוריד תחיליות בעברית ב־BM25</span>
+    </label>
+
+    <p class="places">
+      המסמך הנכון: ב־RRF <b data-place="rrf"></b>, ב־Reranker <b data-place="rerank"></b>.
+    </p>
+
+    <p class="legend">
+      <span><i class="key right"></i>המסמך הנכון</span>
+      <span><i class="key skipped"></i>לא הועבר ל־Reranker</span>
+    </p>
+    <div class="flow">
+      <svg aria-hidden="true"></svg>
+      {
+        columns.map((column) => (
+          <div>
+            {column.map((stage) => (
+              <div class="stage" data-stage={stage}>
+                <h4 id={`lab-${stage}`}>{names[stage]}</h4>
+                <ol role="list" aria-labelledby={`lab-${stage}`} />
+                <p class="more" />
+              </div>
+            ))}
+          </div>
+        ))
+      }
+    </div>
+    <p class="details" aria-live="polite"></p>
+  </div>
+
+  <p class="static">המעבדה צריכה JavaScript. שלוש מהשאלות מופיעות בטבלה שבראש הצעד, והמדדים כאן הם לפי הגדרות הפתיחה.</p>
+
+  <table>
+    <caption>ממוצע על שש השאלות</caption>
+    <thead>
+      <tr><th scope="col">שלב</th><th scope="col"><bdi>Recall@3</bdi></th><th scope="col">MRR</th></tr>
+    </thead>
+    <tbody>
+      {
+        stages.map((stage) => (
+          <tr data-metrics={stage}>
+            <th scope="row">{names[stage]}</th>
+            <td>{metrics[stage].recall.toFixed(2)}</td>
+            <td>{metrics[stage].mrr.toFixed(2)}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <p class="meaning">
+    <bdi>Recall@3</bdi> הוא חלק השאלות שבהן המסמך הנכון בין שלושת הראשונים. MRR מודד כמה גבוה הוא מדורג, ו־1.00 פירושו תמיד ראשון. ההסבר המלא ב<a href="#measure">צעד על מדידה</a>.
+  </p>
+</section>
+
+<script>
+  import { docs, queries } from '../data/lab-31';
+  import { evaluate, search, stages, type Options, type Rankings, type Stage } from '../lib/search';
+
+  /** כמה מסמכים מוצגים בכל רשימה. */
+  const SHOWN: Record<Stage, number> = { bm25: 5, vector: 5, rrf: 10, rerank: 10 };
+
+  const root = document.querySelector<HTMLElement>('.lab')!;
+  const flow = root.querySelector<HTMLElement>('.flow')!;
+  const svg = flow.querySelector('svg')!;
+  const details = root.querySelector('.details')!;
+  const input = (name: string) => root.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+  const stageBox = (stage: Stage) => flow.querySelector<HTMLElement>(`[data-stage="${stage}"]`)!;
+  const stageName = (stage: Stage) => stageBox(stage).querySelector('h4')!.textContent!;
+  const button = (stage: Stage, doc: number) =>
+    stageBox(stage).querySelector<HTMLElement>(`[data-doc="${doc}"]`);
+
+  let queryIndex = 0;
+  let selected = 0;
+  let rankings: Rankings;
+
+  const options = (): Options => ({
+    weight: input('weight').valueAsNumber,
+    k: input('k').valueAsNumber,
+    candidates: input('candidates').valueAsNumber,
+    strip: input('strip').checked,
+  });
+
+  function drawList(stage: Stage, relevant: number, candidates: number) {
+    const ranking = rankings[stage];
+    const items = ranking.slice(0, SHOWN[stage]).map((doc, i) => {
+      const item = document.createElement('li');
+      const el = document.createElement('button');
+      const title = document.createElement('bdi');
+      title.textContent = docs[doc]!.title;
+      el.type = 'button';
+      el.dataset.doc = String(doc);
+      const skipped = stage === 'rerank' && i >= candidates;
+      el.classList.toggle('right', doc === relevant);
+      el.classList.toggle('skipped', skipped);
+      el.setAttribute(
+        'aria-label',
+        `מקום ${i + 1}: ${docs[doc]!.title}${doc === relevant ? ', המסמך הנכון' : ''}${skipped ? ', לא הועבר ל־Reranker' : ''}`,
+      );
+      el.append(title);
+      item.append(el);
+      return item;
+    });
+    const box = stageBox(stage);
+    box.querySelector('ol')!.replaceChildren(...items);
+    const hidden = ranking.length - items.length;
+    const empty = stage === 'bm25' ? 'אין אף מילה משותפת' : 'אין תוצאות';
+    box.querySelector('.more')!.textContent = !ranking.length ? empty : hidden ? `ועוד ${hidden}` : '';
+  }
+
+  function place(stage: Stage, doc: number): string {
+    const i = rankings[stage].indexOf(doc);
+    return i < 0 ? 'לא נמצא' : `מקום ${i + 1}`;
+  }
+
+  function drawLines() {
+    const area = flow.getBoundingClientRect();
+    const paths: SVGPathElement[] = [];
+    const connect = (from: Stage, to: Stage, color: string) => {
+      for (const doc of rankings[from]) {
+        const a = button(from, doc)?.getBoundingClientRect();
+        const b = button(to, doc)?.getBoundingClientRect();
+        if (!a || !b) continue;
+        const [x1, y1] = [a.left - area.left, a.top + a.height / 2 - area.top];
+        const [x2, y2] = [b.right - area.left, b.top + b.height / 2 - area.top];
+        const middle = (x1 + x2) / 2;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M${x1} ${y1}C${middle} ${y1} ${middle} ${y2} ${x2} ${y2}`);
+        path.style.stroke = `var(--${color})`;
+        path.classList.toggle('selected', doc === selected);
+        paths.push(path);
+      }
+    };
+    connect('bm25', 'rrf', 'red');
+    connect('vector', 'rrf', 'blue');
+    connect('rrf', 'rerank', 'ink');
+    // הקו של המסמך שנבחר אחרון, כדי שיהיה מעל האחרים.
+    paths.sort((a, b) => Number(a.matches('.selected')) - Number(b.matches('.selected')));
+    svg.replaceChildren(...paths);
+  }
+
+  function drawSelection() {
+    for (const el of flow.querySelectorAll<HTMLElement>('[data-doc]')) {
+      el.setAttribute('aria-pressed', String(Number(el.dataset.doc) === selected));
+    }
+    const { title, text } = docs[selected]!;
+    const right = selected === queries[queryIndex]!.relevant ? ' (המסמך הנכון)' : '';
+    const places = stages.map((stage) => `\u200f${stageName(stage)}: ${place(stage, selected)}`);
+    const name = document.createElement('b');
+    const isolated = document.createElement('bdi');
+    isolated.textContent = title;
+    name.append(isolated, `${right}.`);
+    const position = document.createElement('span');
+    position.textContent = `${places.join(', ')}.`;
+    const next = document.createElement('p');
+    next.append(name, ` ${text}`, position);
+    // רק כשמשהו השתנה, כדי שקורא מסך לא יחזור על אותו טקסט.
+    if (details.innerHTML !== next.innerHTML) details.replaceChildren(...next.childNodes);
+    drawLines();
+  }
+
+  function draw() {
+    const current = options();
+    const query = queries[queryIndex]!;
+    rankings = search(query, docs, current);
+    for (const stage of stages) drawList(stage, query.relevant, current.candidates);
+    for (const el of root.querySelectorAll<HTMLElement>('[data-place]')) {
+      el.textContent = place(el.dataset.place as Stage, query.relevant);
+    }
+    const metrics = evaluate(queries, docs, current);
+    for (const stage of stages) {
+      const [recall, mrr] = root.querySelectorAll(`[data-metrics="${stage}"] td`);
+      recall!.textContent = metrics[stage].recall.toFixed(2);
+      mrr!.textContent = metrics[stage].mrr.toFixed(2);
+    }
+    drawSelection();
+  }
+
+  root.addEventListener('input', ({ target }) => {
+    const { name, value } = target as HTMLInputElement;
+    if (name === 'lab-query') {
+      queryIndex = Number(value);
+      selected = queries[queryIndex]!.relevant;
+    }
+    draw();
+  });
+  flow.addEventListener('click', ({ target }) => {
+    const el = (target as Element).closest<HTMLElement>('[data-doc]');
+    if (!el) return;
+    selected = Number(el.dataset.doc);
+    drawSelection();
+  });
+
+  draw();
+  // הקווים נמדדים מהמסך, ולכן מציירים אותם שוב כשהרוחב משתנה או כשהצעד נפתח.
+  new ResizeObserver(drawLines).observe(flow);
+</script>
+
+<style>
+  .lab {
+    margin-block: 30px;
+    padding-block-start: 16px;
+    border-block-start: 2px solid var(--ink);
+  }
+
+  .lab h3 {
+    margin: 0 0 var(--space-1);
+    scroll-margin-block-start: var(--space-4);
+  }
+
+  h3:focus {
+    outline: none;
+  }
+
+  .intro,
+  .static {
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-block-end: var(--space-2);
+    padding: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .queries {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: var(--space-2);
+  }
+
+  .queries label {
+    position: relative;
+  }
+
+  .queries input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .queries span {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: var(--space-1) 14px;
+    border: 1.5px solid var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .queries input:checked + span {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .queries input:focus + span {
+    outline: 3px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+  }
+
+  .strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .strip input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--ink);
+  }
+
+  /* במסך צר הרשימות רחוקות מהמחוונים, ולכן התוצאה מופיעה גם כאן. */
+  .places {
+    display: none;
+    margin-block: var(--space-2) var(--space-3);
+    font-size: 16px;
+  }
+
+  .places b {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 800px) {
+    .places {
+      display: block;
+    }
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin-block: var(--space-3);
+    font-size: 14px;
+  }
+
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .key {
+    width: 22px;
+    height: 16px;
+    border: 1.5px solid var(--ink);
+  }
+
+  .flow {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 176px));
+    justify-content: space-between;
+    column-gap: 22px;
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .flow :global(path) {
+    fill: none;
+    stroke-width: 1.8;
+    opacity: 0.55;
+  }
+
+  .flow :global(path.selected) {
+    stroke-width: 5;
+    opacity: 1;
+  }
+
+  .stage + .stage {
+    margin-block-start: var(--space-3);
+  }
+
+  h4 {
+    margin: 0 0 var(--space-1);
+    font-size: 16px;
+  }
+
+  [data-stage='bm25'] h4 {
+    color: var(--red);
+  }
+
+  [data-stage='vector'] h4 {
+    color: var(--blue);
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .flow :global(li + li) {
+    margin-block-start: var(--space-1);
+  }
+
+  .flow :global(button) {
+    display: block;
+    position: relative;
+    width: 100%;
+    min-height: 44px;
+    padding: 2px 4px;
+    border: 1.5px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    font: 600 14px/1.2 var(--font-text);
+    cursor: pointer;
+  }
+
+  .flow :global(button bdi) {
+    white-space: normal;
+  }
+
+  .flow :global(button[aria-pressed='true']) {
+    border-width: 4px;
+    padding: 0 2px;
+  }
+
+  .flow :global(.skipped),
+  .key.skipped {
+    border-style: dashed;
+  }
+
+  .flow :global(.right),
+  .key.right {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .more {
+    margin: var(--space-1) 0 0;
+    color: var(--soft);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .details {
+    min-height: 6.6em;
+    margin-block: var(--space-3);
+    font-size: 17px;
+  }
+
+  .details :global(span) {
+    display: block;
+  }
+
+  caption {
+    padding-block-end: var(--space-1);
+    font-weight: 700;
+    text-align: start;
+  }
+
+  .lab tbody th {
+    border-color: var(--line);
+  }
+
+  .meaning {
+    margin-block-start: var(--space-3);
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  .static {
+    display: none;
+  }
+
+  @media (scripting: none) {
+    .live {
+      display: none;
+    }
+
+    .static {
+      display: block;
+    }
+  }
+</style>

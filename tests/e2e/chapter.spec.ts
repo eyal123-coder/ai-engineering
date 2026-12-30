@@ -103,6 +103,105 @@ test('שאלות הסיום', async ({ page }) => {
   await checkQuestions(page, (id) => page.locator(`aside a[href="#${id}"]`).click());
 });
 
+test('המעבדה: בחירת שאלה, מחוונים, תחיליות ומדדים', async ({ page }) => {
+  await page.goto(`${path}#lab`);
+  const lab = page.locator('.lab');
+  const list = (stage: string) => lab.locator(`[data-stage="${stage}"] button`);
+  const metrics = (stage: string) => lab.locator(`[data-metrics="${stage}"] td`);
+  await expect(lab.locator('.details')).toContainText('קוד E-4012 (המסמך הנכון).');
+  await expect(lab.locator('.details')).toContainText('מקום 4');
+  await expect(list('bm25')).toHaveText(['קוד E-4012']);
+  await expect(metrics('vector')).toHaveText(['0.83', '0.79']);
+  await expect(metrics('rrf')).toHaveText(['1.00', '0.81']);
+  await expect(metrics('rerank')).toHaveText(['1.00', '1.00']);
+
+  // צעד 5: הורדת תחיליות מוסיפה מסמכי שגיאה.
+  await lab.getByRole('checkbox', { name: 'להוריד תחיליות בעברית ב־BM25' }).check();
+  await expect(list('bm25')).toHaveCount(4);
+  await lab.getByRole('checkbox').uncheck();
+
+  // צעד 3: מסמך שגוי שנמצא בשתי הרשימות עוקף את הנכון.
+  await lab.getByRole('radio', { name: 'איך מחזירים קובץ שמחקתי בטעות' }).check();
+  await expect(list('rrf').first()).toHaveText('מחיקה לצמיתות');
+  await expect(list('rrf').nth(1)).toHaveText('סל המיחזור');
+  await expect(list('rrf').nth(1)).toHaveAccessibleName('מקום 2: סל המיחזור, המסמך הנכון');
+  await expect(list('rerank').first()).toHaveText('סל המיחזור');
+
+  // צעד 4: עם מועמד אחד ה-Reranker לא משנה את הסדר.
+  await lab.getByRole('slider', { name: 'מועמדים ל־Reranker' }).fill('1');
+  expect(await list('rerank').allTextContents()).toEqual(await list('rrf').allTextContents());
+  await expect(metrics('rerank')).toHaveText(['1.00', '0.81']);
+  await expect(lab.locator('button.skipped')).toHaveCount((await list('rrf').count()) - 1);
+  await expect(list('rerank').nth(1)).toHaveAccessibleName(/לא הועבר ל־Reranker$/);
+
+  await lab.getByRole('radio', { name: 'הקבצים לא מסתנכרנים' }).check();
+  await expect(lab.locator('[data-stage="bm25"]')).toContainText('אין אף מילה משותפת');
+  await lab.getByRole('slider', { name: 'משקל וקטורי' }).fill('0');
+  await expect(lab.locator('[data-stage="rrf"]')).toContainText('אין תוצאות');
+});
+
+test('המעבדה: בחירת מסמך במקלדת, קווים וגובה 44px', async ({ page }) => {
+  await page.goto(`${path}#lab`);
+  const lab = page.locator('.lab');
+  const first = lab.locator('[data-stage="rrf"] button').nth(1);
+  const name = (await first.textContent())!;
+  await first.focus();
+  await page.keyboard.press('Enter');
+  await expect(first).toBeFocused();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(lab.locator('.details')).toContainText(`${name}.`);
+  await expect(lab.locator('path.selected').first()).toBeAttached();
+  for (const control of await lab.locator('button, .queries label, .strip, [type="range"]').all()) {
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  // הקווים צמודים לכפתורים גם אחרי שינוי רוחב.
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(async () => {
+      const line = (await lab.locator('path').first().boundingBox())!;
+      const column = (await lab.locator('[data-stage="rrf"] ol').boundingBox())!;
+      expect(Math.abs(line.x - (column.x + column.width))).toBeLessThanOrEqual(4);
+    }).toPass();
+  }
+});
+
+test('המעבדה בטלפון: המקום של המסמך הנכון מתעדכן ליד המחוונים', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto(`${path}#lab`);
+  const lab = page.locator('.lab');
+  const places = lab.locator('.places');
+  const candidates = lab.getByRole('slider', { name: 'מועמדים ל־Reranker' });
+  await lab.getByRole('radio', { name: 'איך מחזירים קובץ שמחקתי בטעות' }).check();
+  await expect(places).toHaveText('המסמך הנכון: ב־RRF מקום 2, ב־Reranker מקום 1.');
+  // בחירת מסמך אחר לא משנה את השורה.
+  await lab.locator('[data-stage="rrf"] button').first().click();
+  await expect(places).toContainText('ב־RRF מקום 2');
+  await candidates.fill('1');
+  await expect(places).toHaveText('המסמך הנכון: ב־RRF מקום 2, ב־Reranker מקום 2.');
+  await lab.getByRole('slider', { name: 'משקל וקטורי' }).fill('0');
+  await expect(places).toHaveText('המסמך הנכון: ב־RRF לא נמצא, ב־Reranker לא נמצא.');
+  // שלושת המחוונים והשורה נכנסים יחד במסך אחד.
+  await lab.getByRole('slider', { name: 'משקל וקטורי' }).evaluate((el) => el.closest('label')!.scrollIntoView());
+  await expect(candidates).toBeInViewport({ ratio: 1 });
+  await expect(places).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(places).toBeHidden();
+});
+
+test('קישורים למעבדה מצעדים 1, 3, 4 ו-5, וחזרה', async ({ page }) => {
+  for (const id of ['why', 'rrf', 'rerank', 'hebrew']) {
+    await page.goto(`${path}#${id}`);
+    await step(page, id).getByRole('link', { name: 'במעבדה' }).click();
+    const heading = page.getByRole('heading', { name: 'מעבדה: עקבו אחרי המסמך הנכון' });
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+    expect((await heading.boundingBox())!.y).toBeLessThan(100);
+    await expect(page.locator('.position')).toHaveText('צעד 1 מתוך 7');
+    await page.goBack();
+    await expect(step(page, id)).toBeVisible();
+  }
+});
+
 test('המחוונים בצעד RRF: ציונים, שוויון ומנצח', async ({ page }) => {
   await page.goto(`${path}#rrf`);
   const box = step(page, 'rrf').locator('.sliders');
@@ -257,8 +356,11 @@ test.describe('בלי JavaScript', () => {
     await expect(step(page, 'hebrew').locator('h2')).toBeInViewport();
   });
 
-  test('במקום המחוונים מוצג משפט הסבר', async ({ page }) => {
+  test('במקום המחוונים והמעבדה מוצג משפט הסבר', async ({ page }) => {
     await page.goto(path);
+    await expect(page.locator('.lab .live')).toBeHidden();
+    await expect(page.locator('.lab .static')).toBeVisible();
+    await expect(page.locator('.lab [data-metrics="rrf"] td')).toHaveText(['1.00', '0.81']);
     await expect(page.locator('.sliders input:visible')).toHaveCount(0);
     await expect(page.locator('.sliders .static')).toBeVisible();
   });
