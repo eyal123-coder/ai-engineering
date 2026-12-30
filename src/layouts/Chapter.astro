@@ -28,7 +28,7 @@ const neighbors = await Promise.all(
 
 <Base title={heading} description={`${heading}. הסברים, דוגמאות ותרגול בעברית.`} noindex={draft}>
   <h1 slot="header">{rtlOrder(heading)}</h1>
-  <div class="wrap chapter">
+  <div class="wrap chapter" data-chapter={number}>
     <aside>
       {draft && <p class="draft">טיוטה. הפרק עוד בבנייה.</p>}
       <nav aria-label="הצעדים בפרק">
@@ -56,6 +56,11 @@ const neighbors = await Promise.all(
         <span></span>
         <a class="button button-primary" href="#content">לצעד הבא</a>
       </div>
+      <div class="finish" hidden>
+        <span aria-live="polite"></span>
+        <button type="button" class="button"></button>
+      </div>
+      <p class="unsaved" aria-live="polite"></p>
       <nav class="neighbors" aria-label="פרקים סמוכים">
         <a href={url('/toc/')}>לתוכן העניינים</a>
         {
@@ -87,13 +92,13 @@ const neighbors = await Promise.all(
     const list = chapter.querySelector('aside details');
     // אותו רוחב כמו ב-CSS למטה: כאן רשימת הצד עוברת אל מעל התוכן.
     const narrow = matchMedia('(max-width: 909px)');
-    const done = new Set();
+    let done = new Set();
     let current = -1;
 
     function show(index) {
       current = index;
       steps.forEach((step, i) => {
-        const state = i === index ? 'now' : done.has(i) ? 'done' : '';
+        const state = i === index ? 'now' : done.has(step.id) ? 'done' : '';
         step.classList.toggle('current', i === index);
         links[i].parentElement.className = state;
         bars[i].className = state;
@@ -132,13 +137,81 @@ const neighbors = await Promise.all(
       target.scrollIntoView();
     }
 
-    nextLink.addEventListener('click', () => done.add(current));
+    // הסקריפט השני שולח את הצעדים שהושלמו, אחרי טעינה ואחרי כל שינוי.
+    chapter.addEventListener('progress', ({ detail }) => {
+      done = new Set(detail);
+      show(current);
+    });
     window.addEventListener('hashchange', go);
     narrow.addEventListener('change', fitList);
     fitList();
     chapter.classList.add('stepped');
     show(Math.max(0, fromHash()));
   })();
+</script>
+
+{/* שמירת ההתקדמות. לא inline, כי סקריפט inline לא יכול לייבא קבצים. */}
+<script>
+  import { hebrewDay, localDay } from '../lib/date';
+  import { loadChapter, saveChapter, type ChapterProgress } from '../lib/storage';
+
+  const chapter = document.querySelector<HTMLElement>('.chapter')!;
+  const number = Number(chapter.dataset.chapter);
+  const finish = chapter.querySelector<HTMLElement>('.finish')!;
+  const finishButton = finish.querySelector('button')!;
+  const lastStep = [...chapter.querySelectorAll('.step')].at(-1)!.id;
+
+  // progress נשאר בזיכרון, ולכן הדף ממשיך לעבוד גם כשהשמירה חסומה.
+  const saved = loadChapter(number);
+  let progress = saved.progress;
+
+  function draw(ok: boolean) {
+    const { done, finished } = progress;
+    chapter.dispatchEvent(new CustomEvent('progress', { detail: done }));
+    finish.querySelector('span')!.textContent = finished
+      ? `סיימתם את הפרק ב־${hebrewDay(finished)}.`
+      : 'אפשר לסיים גם בלי לפתור את כל המשימות.';
+    finishButton.textContent = finished ? 'ביטול הסיום' : 'סיימתי את הפרק';
+    finishButton.classList.toggle('button-primary', !finished);
+    chapter.querySelector('.unsaved')!.textContent = ok
+      ? ''
+      : 'השמירה בדפדפן לא זמינה, ולכן ההתקדמות תימחק כשתסגרו את הדף.';
+  }
+
+  function save(change: (progress: ChapterProgress) => ChapterProgress) {
+    const ok = saveChapter(number, (stored) => (progress = change(stored)));
+    if (!ok) progress = change(progress);
+    draw(ok);
+  }
+
+  const withStep = (done: string[], id: string) => [...new Set([...done, id])];
+  const currentStep = () => chapter.querySelector('.step.current')!;
+
+  /** שומר את הצעד הנוכחי. כניסה לפרק בלי # מציגה את צעד 1, ולא מוחקת את המקום שבו עצרו. */
+  function remember() {
+    const step = currentStep();
+    const target = document.getElementById(location.hash.slice(1));
+    if (step.contains(target) || !progress.step) save((stored) => ({ ...stored, step: step.id }));
+  }
+
+  chapter.querySelector('.next a')!.addEventListener('click', () => {
+    const { id } = currentStep();
+    save((stored) => ({ ...stored, done: withStep(stored.done, id) }));
+  });
+
+  finishButton.addEventListener('click', () => {
+    const finished = progress.finished ? undefined : localDay();
+    save((stored) => ({
+      ...stored,
+      done: finished ? withStep(stored.done, lastStep) : stored.done.filter((id) => id !== lastStep),
+      finished,
+    }));
+  });
+
+  window.addEventListener('hashchange', remember);
+  finish.hidden = false;
+  draw(saved.ok);
+  remember();
 </script>
 
 <style>
@@ -264,7 +337,8 @@ const neighbors = await Promise.all(
     display: none;
   }
 
-  .next {
+  .next,
+  .finish {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -275,8 +349,17 @@ const neighbors = await Promise.all(
     font-size: 16px;
   }
 
-  .next[hidden] {
+  .next[hidden],
+  .finish[hidden],
+  .stepped:not(.last) .finish,
+  .unsaved:empty {
     display: none;
+  }
+
+  .unsaved {
+    margin: var(--space-3) 0 0;
+    font-size: 16px;
+    font-weight: 700;
   }
 
   .neighbors {
@@ -406,7 +489,7 @@ const neighbors = await Promise.all(
       font-size: 14px;
     }
 
-    .next .button {
+    :is(.next, .finish) .button {
       width: 100%;
       justify-content: center;
     }

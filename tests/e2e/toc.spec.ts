@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { chapters, choices, core, projects } from '../../src/lib/curriculum';
+import { STORAGE_KEY } from '../../src/lib/storage';
 
 const hit = 'rgb(255, 229, 136)';
 
@@ -70,6 +71,46 @@ test('חמישה פרויקטים עם שם, טווח ותיאור', async ({ pa
 });
 
 test('כל תפקיד מסמן בדיוק את הפרקים שלו', ({ page }) => checkChoices(page));
+
+test('התפקיד שנבחר נשמר אחרי רענון, ותפקיד לא מוכר לא משנה כלום', async ({ page }) => {
+  await page.goto('./toc/');
+  await page.getByRole('radio', { name: 'AI Engineer' }).check();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'AI Engineer' })).toBeChecked();
+  await expect(page.locator('.summary:visible')).toHaveText('43 פרקים: 38 בליבה ועוד 5 בהתמחות.');
+  await page.getByRole('radio', { name: 'כל הפרקים' }).check();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'כל הפרקים' })).toBeChecked();
+  await page.evaluate((key) => localStorage.setItem(key, '{"version":1,"code":{},"track":"gone"}'), STORAGE_KEY);
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'כל הפרקים' })).toBeChecked();
+  await expect(page.locator('.toc .saving')).toBeHidden();
+});
+
+for (const kind of ['חסום', 'פגום'] as const) {
+  test(`localStorage ${kind}: הבחירה עובדת בלי שמירה`, async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.addInitScript(
+      ([key, blocked]) => {
+        if (blocked) {
+          Object.defineProperty(window, 'localStorage', {
+            get() {
+              throw new DOMException('blocked', 'SecurityError');
+            },
+          });
+        } else if (location.protocol !== 'about:') localStorage.setItem(key, '{broken');
+      },
+      [STORAGE_KEY, kind === 'חסום'] as const,
+    );
+    await checkChoices(page);
+    await expect(page.locator('.toc .saving')).toContainText('השמירה בדפדפן לא זמינה');
+    if (kind === 'פגום') {
+      expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe('{broken');
+    }
+    expect(errors).toEqual([]);
+  });
+}
 
 test('בחירה במקלדת, פוקוס גלוי וגובה 44px', async ({ page }) => {
   await page.goto('./toc/');

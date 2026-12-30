@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { loadCode, loadRubric, saveCode, saveRubric, STORAGE_KEY } from '../../src/lib/storage';
+import {
+  loadChapter,
+  loadCode,
+  loadRubric,
+  loadTrack,
+  saveChapter,
+  saveCode,
+  saveRubric,
+  saveTrack,
+  STORAGE_KEY,
+} from '../../src/lib/storage';
 
 function memory(initial?: string) {
   const data = new Map<string, string>(initial === undefined ? [] : [[STORAGE_KEY, initial]]);
@@ -75,6 +85,57 @@ describe('שמירת המחוון', () => {
     for (const source of [store, blocked]) {
       expect(loadRubric('design', source)).toEqual({ ok: false, checked: [] });
       expect(saveRubric('design', ['speed'], source)).toBe(false);
+    }
+    expect(raw()).toBe('garbage');
+  });
+});
+
+describe('שמירת ההתקדמות', () => {
+  const old = '{"version":1,"code":{"a":"x"},"rubric":{"design":["speed"]}}';
+
+  it('נוספת לנתונים קיימים, בלי לפגוע בקוד ובמחוון', () => {
+    const { store, raw } = memory(old);
+    expect(loadChapter(31, store)).toEqual({ ok: true, progress: { done: [] } });
+    expect(loadTrack(store)).toEqual({ ok: true, track: undefined });
+    expect(saveChapter(31, () => ({ done: ['why'], step: 'bm25', finished: '2026-12-30' }), store)).toBe(true);
+    expect(saveTrack('ai-engineer', store)).toBe(true);
+    expect(loadTrack(store).track).toBe('ai-engineer');
+    expect(JSON.parse(raw()!)).toEqual({
+      ...JSON.parse(old),
+      chapters: { 31: { done: ['why'], step: 'bm25', finished: '2026-12-30' } },
+      current: 31,
+      track: 'ai-engineer',
+    });
+  });
+
+  it('כל פרק נפרד, והעדכון מקבל את מה ששמור עכשיו', () => {
+    const { store } = memory();
+    const add = (id: string) => ({ done, ...rest }: { done: string[] }) => ({ ...rest, done: [...done, id] });
+    saveChapter(31, add('why'), store);
+    saveChapter(31, add('bm25'), store);
+    saveChapter(30, add('intro'), store);
+    expect(loadChapter(31, store).progress.done).toEqual(['why', 'bm25']);
+    expect(loadChapter(30, store).progress.done).toEqual(['intro']);
+  });
+
+  it.each(['5', '[]', '{"31":5}', '{"31":{"done":"why"}}'])('התקדמות פגומה (%s) לא נדרסת, והקוד נשמר', (broken) => {
+    const { store, raw } = memory(`{"version":1,"code":{},"chapters":${broken}}`);
+    expect(loadChapter(31, store)).toEqual({ ok: false, progress: { done: [] } });
+    expect(saveChapter(31, () => ({ done: ['why'] }), store)).toBe(false);
+    expect(saveCode('a', 'x', store)).toBe(true);
+    expect(JSON.parse(raw()!)).toEqual({ version: 1, code: { a: 'x' }, chapters: JSON.parse(broken) });
+  });
+
+  it('ממשיכה בלי שמירה כשהנתונים פגומים או חסומים', () => {
+    const { store, raw } = memory('garbage');
+    const blocked = () => {
+      throw new Error('SecurityError');
+    };
+    for (const source of [store, blocked]) {
+      expect(loadChapter(31, source).ok).toBe(false);
+      expect(saveChapter(31, (progress) => progress, source)).toBe(false);
+      expect(loadTrack(source)).toEqual({ ok: false });
+      expect(saveTrack('core', source)).toBe(false);
     }
     expect(raw()).toBe('garbage');
   });

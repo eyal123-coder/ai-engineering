@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { STORAGE_KEY } from '../../src/lib/storage';
 
 const path = './chapters/31-hybrid-search/';
 const steps = [
@@ -82,8 +83,93 @@ test('מעבר בין כל הצעדים, עם מצב, פוקוס ו"אחורה"'
   await expect(step(page, 'measure')).toBeVisible();
   await page.reload();
   await expect(step(page, 'measure')).toBeVisible();
-  await expect(page.getByText('הושלם', { exact: true })).toHaveCount(0);
+  // ששת הצעדים שהושלמו נשמרו, והנוכחי מסומן "עכשיו".
+  await expect(page.getByText('הושלם', { exact: true })).toHaveCount(5);
 });
+
+const stored = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+
+test('ההתקדמות נשמרת לצד קוד ומחוון ישנים, וכניסה בלי # לא מוחקת את המקום', async ({ page }) => {
+  const old = { version: 1, code: { '31-fuse': 'x = 1' }, rubric: { '31-design': ['cost'] } };
+  await page.goto('./toc/');
+  await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [STORAGE_KEY, JSON.stringify(old)]);
+  await page.goto(path);
+  await expect.poll(() => stored(page)).toEqual({ ...old, chapters: { 31: { done: [], step: 'why' } }, current: 31 });
+  await page.getByRole('link', { name: 'לצעד הבא' }).click();
+  await page.getByRole('link', { name: 'לצעד הבא' }).click();
+  const chapters = { 31: { done: ['why', 'bm25'], step: 'rrf' } };
+  await expect.poll(() => stored(page)).toEqual({ ...old, chapters, current: 31 });
+
+  await page.goto('./toc/');
+  await page.goto(path);
+  await expect(step(page, 'why')).toBeVisible();
+  await expect(page.locator('li.done')).toHaveText([/BM25/]);
+  await page.locator('.skip').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#content$/);
+  expect((await stored(page)).chapters).toEqual(chapters);
+
+  // קישור לאמצע צעד שומר את הצעד שמכיל אותו.
+  await page.goto('./toc/');
+  await page.goto(`${path}#task-debug`);
+  await expect.poll(async () => (await stored(page)).chapters[31].step).toBe('measure');
+});
+
+test('"סיימתי את הפרק": רק בצעד האחרון, נשמר עם תאריך, ואפשר לבטל', async ({ page }) => {
+  await page.goto(path);
+  const finish = page.getByRole('button', { name: 'סיימתי את הפרק' });
+  const cancel = page.getByRole('button', { name: 'ביטול הסיום' });
+  await expect(finish).toBeHidden();
+  await page.locator('aside a[href="#interview"]').click();
+  expect((await finish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await finish.focus();
+  await page.keyboard.press('Enter');
+  await expect(cancel).toBeFocused();
+  await expect(page.getByText(/^סיימתם את הפרק ב־\d+ ב\S+ \d{4}\.$/)).toBeVisible();
+  const progress = async () => (await stored(page)).chapters[31];
+  expect(await progress()).toEqual({
+    done: ['interview'],
+    step: 'interview',
+    finished: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+  });
+  await page.reload();
+  await expect(cancel).toBeVisible();
+  await page.locator('aside a[href="#why"]').click();
+  await expect(page.locator('li.done')).toHaveText([/ראיון ומשימת בית/]);
+  await page.locator('aside a[href="#interview"]').click();
+  await cancel.click();
+  await expect(finish).toBeVisible();
+  expect(await progress()).toEqual({ done: [], step: 'interview' });
+});
+
+for (const kind of ['חסום', 'פגום'] as const) {
+  test(`localStorage ${kind}: הפרק עובד בלי שמירה`, async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await page.addInitScript(
+      ([key, blocked]) => {
+        if (blocked) {
+          Object.defineProperty(window, 'localStorage', {
+            get() {
+              throw new DOMException('blocked', 'SecurityError');
+            },
+          });
+        } else if (location.protocol !== 'about:') localStorage.setItem(key, '{broken');
+      },
+      [STORAGE_KEY, kind === 'חסום'] as const,
+    );
+    await page.goto(path);
+    await expect(page.locator('.unsaved')).toContainText('השמירה בדפדפן לא זמינה');
+    for (let i = 0; i < 6; i++) await page.getByRole('link', { name: 'לצעד הבא' }).click();
+    await expect(page.getByText('הושלם', { exact: true })).toHaveCount(6);
+    await page.getByRole('button', { name: 'סיימתי את הפרק' }).click();
+    await expect(page.getByRole('button', { name: 'ביטול הסיום' })).toBeVisible();
+    if (kind === 'פגום') {
+      expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe('{broken');
+    }
+    expect(errors).toEqual([]);
+  });
+}
 
 test('כתובת ישירה, רשימת הצד במקלדת וקישור בין צעדים', async ({ page }) => {
   await page.goto(`${path}#bm25`);
@@ -352,6 +438,7 @@ test.describe('בלי JavaScript', () => {
     await expect(page.locator('.neighbors')).toBeVisible();
     await expect(page.getByRole('link', { name: 'לצעד הבא' })).toBeHidden();
     await expect(page.locator('.bar')).toBeHidden();
+    await expect(page.locator('.finish')).toBeHidden();
     await expect(page.locator('.copy')).toHaveCount(0);
     await page.locator('aside a[href="#hebrew"]').click();
     await expect(step(page, 'hebrew').locator('h2')).toBeInViewport();

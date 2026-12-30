@@ -58,6 +58,7 @@ ${chapter} .kind { display: inline; }`;
           </div>
         </fieldset>
         {options.map(({ id, summary }) => <p class="summary" id={`summary-${id}`}>{summary}</p>)}
+        <p class="saving" aria-live="polite"></p>
       </div>
     </div>
 
@@ -116,6 +117,23 @@ ${chapter} .kind { display: inline; }`;
 </Base>
 
 <style is:inline set:html={choiceCss}></style>
+
+<script>
+  import { loadTrack, saveTrack } from '../lib/storage';
+
+  const radios = [...document.querySelectorAll<HTMLInputElement>('input[name="track"]')];
+  const showSaving = (ok: boolean) => {
+    document.querySelector('.toc .saving')!.textContent = ok
+      ? ''
+      : 'השמירה בדפדפן לא זמינה, ולכן הבחירה תימחק כשתסגרו את הדף.';
+  };
+
+  const { ok, track } = loadTrack();
+  const chosen = radios.find(({ value }) => value === track);
+  if (chosen) chosen.checked = true;
+  showSaving(ok);
+  for (const radio of radios) radio.addEventListener('change', () => showSaving(saveTrack(radio.value)));
+</script>
 
 <style>
   .hero {
@@ -185,6 +203,16 @@ ${chapter} .kind { display: inline; }`;
 
   .hero #summary-all {
     display: block;
+  }
+
+  .hero .saving {
+    margin-block-start: var(--space-2);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .hero .saving:empty {
+    display: none;
   }
 
   .sections {

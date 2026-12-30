@@ -5,6 +5,21 @@ interface Saved {
   code: Record<string, string>;
   /** הסעיפים שסומנו בכל מחוון. חסר אצל מי ששמר לפני שהמחוון נוסף. */
   rubric?: Record<string, string[]>;
+  /** ההתקדמות בכל פרק, לפי מספר הפרק. */
+  chapters?: Record<string, ChapterProgress>;
+  /** הפרק האחרון שלמדו בו. */
+  current?: number;
+  /** התפקיד שנבחר בתוכן העניינים. */
+  track?: string;
+}
+
+export interface ChapterProgress {
+  /** ה-id של הצעדים שהושלמו. */
+  done: string[];
+  /** ה-id של הצעד שבו עצרו. */
+  step?: string;
+  /** היום שבו סיימו את הפרק, למשל 2026-12-30. */
+  finished?: string;
 }
 
 export const STORAGE_KEY = 'ai-engineering';
@@ -68,4 +83,49 @@ export function loadRubric(id: string, store: () => Store = () => localStorage):
 
 export function saveRubric(id: string, checked: string[], store: () => Store = () => localStorage): boolean {
   return update((saved) => ({ rubric: { ...readRubric(saved), [id]: checked } }), store);
+}
+
+function readChapter({ chapters = {} }: Saved, number: number): ChapterProgress {
+  if (!isObject(chapters)) throw new Error('unknown format');
+  const progress: unknown = chapters[number] ?? { done: [] };
+  if (!isObject(progress) || !Array.isArray(progress.done)) throw new Error('unknown format');
+  return progress as unknown as ChapterProgress;
+}
+
+/** ההתקדמות בפרק. */
+export function loadChapter(
+  number: number,
+  store: () => Store = () => localStorage,
+): { ok: boolean; progress: ChapterProgress } {
+  try {
+    return { ok: true, progress: readChapter(read(store()), number) };
+  } catch {
+    return { ok: false, progress: { done: [] } };
+  }
+}
+
+/** מעדכן את ההתקדמות בפרק, ומסמן אותו כפרק האחרון. change מקבלת את מה ששמור עכשיו, גם אם השתנה בלשונית אחרת. */
+export function saveChapter(
+  number: number,
+  change: (progress: ChapterProgress) => ChapterProgress,
+  store: () => Store = () => localStorage,
+): boolean {
+  return update(
+    (saved) => ({ chapters: { ...saved.chapters, [number]: change(readChapter(saved, number)) }, current: number }),
+    store,
+  );
+}
+
+/** התפקיד שנבחר בתוכן העניינים. */
+export function loadTrack(store: () => Store = () => localStorage): { ok: boolean; track?: string } {
+  try {
+    const { track } = read(store());
+    return { ok: true, track: typeof track === 'string' ? track : undefined };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export function saveTrack(track: string, store: () => Store = () => localStorage): boolean {
+  return update(() => ({ track }), store);
 }
