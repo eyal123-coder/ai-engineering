@@ -225,3 +225,28 @@ export function replaceAll(saved: Saved, store: () => Store = () => localStorage
     return false;
   }
 }
+
+/**
+ * שומר צעד לפני ש-saveChapter נטען מהרשת, כדי שלחיצה מהירה בחיבור איטי לא תאבד.
+ * הפונקציה נכתבת לתוך ה-HTML כטקסט, ולכן היא לא משתמשת בשום דבר שמוגדר מחוצה לה, והמפתח מגיע כפרמטר.
+ */
+export function saveStepEarly(STORAGE_KEY: string, number: number, change: { step?: string; done?: string }): void {
+  try {
+    const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
+    const text = localStorage.getItem(STORAGE_KEY);
+    const saved = text === null ? { version: 1, code: {} } : JSON.parse(text);
+    if (!isObject(saved) || saved.version !== 1 || !isObject(saved.code)) return;
+    const chapters = saved.chapters === undefined ? {} : saved.chapters;
+    if (!isObject(chapters)) return;
+    const progress = chapters[number] || { done: [] };
+    if (!isObject(progress) || !Array.isArray(progress.done)) return;
+    if (change.step) progress.step = change.step;
+    if (change.done && !progress.done.includes(change.done)) progress.done.push(change.done);
+    chapters[number] = progress;
+    saved.chapters = chapters;
+    saved.current = number;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  } catch {
+    // השמירה חסומה או פגומה. הסקריפט הראשי יציג את ההודעה.
+  }
+}

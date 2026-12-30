@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   loadChapter,
   loadCode,
@@ -14,6 +14,7 @@ import {
   savePassed,
   saveReview,
   saveRubric,
+  saveStepEarly,
   saveTrack,
   STORAGE_KEY,
 } from '../../src/lib/storage';
@@ -237,5 +238,45 @@ describe('חזרות', () => {
     expect(loadReviews(store).ok).toBe(false);
     expect(saveReview('q', review, store)).toBe(false);
     expect(raw()).toBe(text);
+  });
+});
+
+describe('שמירת צעד לפני שהסקריפט הראשי נטען', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  // כמו בדף: הפונקציה עוברת כטקסט, ולכן כל תלות במשהו מחוצה לה תיכשל כאן.
+  const early: typeof saveStepEarly = new Function(`return (${saveStepEarly})`)();
+  const withDone = (done: string[], id: string) => [...new Set([...done, id])];
+
+  it.each([
+    undefined,
+    '{"version":1,"code":{"a":"x"},"track":"core"}',
+    '{"version":1,"code":{},"chapters":{"31":{"done":["a"],"step":"a","finished":"2026-12-30"},"25":{"done":[]}},"current":25}',
+    '{broken',
+    '[]',
+    '{"version":2,"code":{}}',
+    '{"version":1}',
+    '{"version":1,"code":{},"chapters":[]}',
+    '{"version":1,"code":{},"chapters":{"31":{"done":"a"}}}',
+  ])('נותנת בדיוק את אותה תוצאה כמו saveChapter: %s', (initial) => {
+    const expected = memory(initial);
+    const actual = memory(initial);
+    vi.stubGlobal('localStorage', actual.store());
+    for (const id of ['a', 'b']) {
+      saveChapter(31, (stored) => ({ ...stored, done: withDone(stored.done, id) }), expected.store);
+      early(STORAGE_KEY, 31, { done: id });
+      saveChapter(31, (stored) => ({ ...stored, step: id }), expected.store);
+      early(STORAGE_KEY, 31, { step: id });
+    }
+    const parse = (text?: string) => (text?.startsWith('{broken') ? text : text && JSON.parse(text));
+    expect(parse(actual.raw())).toEqual(parse(expected.raw()));
+  });
+
+  it('אחסון חסום לא זורק שגיאה', () => {
+    vi.stubGlobal('localStorage', {
+      getItem() {
+        throw new Error('blocked');
+      },
+    });
+    expect(() => early(STORAGE_KEY, 31, { step: 'a' })).not.toThrow();
   });
 });
