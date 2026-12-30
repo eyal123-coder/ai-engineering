@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { questions } from '../../src/data/questions';
+import { questions as everyQuestion, reviewQuestions as questions } from '../../src/data/questions';
 import { STORAGE_KEY } from '../../src/lib/storage';
 
 const review = (page: Page) => page.locator('.review');
@@ -160,10 +160,41 @@ test('רשומת חזרה פגומה נחשבת כשאלה חדשה', async ({ p
   await expect(status(page)).toHaveText('שאלה 1 מתוך 6');
 });
 
-test('השאלות בפרק הן אותן שאלות', async ({ page }) => {
+test('כל השאלות מופיעות בפרק, ולכל שאלת ראיון כל החלקים', async ({ page }) => {
   await page.goto('./chapters/31-hybrid-search/');
-  const titles = await page.locator('.reveal summary').allTextContents();
-  for (const { title } of questions) expect(titles).toContain(title);
+  const summaries = await page.locator('#why .reveal summary').allTextContents();
+  await page.goto('./chapters/31-hybrid-search/#interview');
+  for (const question of everyQuestion) {
+    if (question.kind === 'self') {
+      expect(summaries).toContain(question.title);
+      continue;
+    }
+    const item = page.locator(`[data-interview="${question.id}"]`);
+    await expect(item.getByRole('heading', { level: 4 })).toHaveText(question.title);
+    await expect(item.locator('.level')).toHaveText(
+      `רמה: ${question.level === 'junior' ? 'ג׳וניור' : 'יתרון'}${question.tradeoff ? ', פשרה בין חלופות' : ''}`,
+    );
+    // הרמז נפתח בלי לחשוף את התשובה.
+    await item.getByText('רמז', { exact: true }).click();
+    await expect(item.locator('li:visible')).toHaveCount(0);
+    await item.getByText('מה תשובה טובה כוללת').click();
+    await expect(item.locator('li:visible')).toHaveCount(question.points.length);
+    await expect(item.getByText('טעות נפוצה:')).toBeVisible();
+    await expect(item.getByText('שאלת המשך:')).toBeVisible();
+  }
+});
+
+test('שאלת ראיון בחזרה: המצב מוצג עם השאלה, והתשובה והטעות רק אחרי לחיצה', async ({ page }) => {
+  await day(page, '2026-12-31');
+  const later = Object.fromEntries(questions.map(({ id }) => [id, { days: 3, due: '2027-06-01' }]));
+  await open(page, { ...finished, review: { ...later, '31-reranker-latency': { days: 3, due: '2026-12-31' } } });
+  await expect(status(page)).toHaveText('שאלה 1 מתוך 1');
+  await expect(page.locator('.from:visible')).toHaveText(/^\s*פרק 31,\s+שאלת ראיון, רמה: יתרון\s*$/);
+  await expect(page.locator('.scenario:visible')).toContainText('100 מועמדים');
+  await expect(page.locator('.review li:visible')).toHaveCount(0);
+  await button(page, 'הצגת התשובה').click();
+  await expect(page.locator('.review li:visible')).toHaveCount(4);
+  await expect(page.locator('.answer:visible')).toContainText('להקטין את N בלי לבדוק');
 });
 
 for (const width of [375, 1280]) {

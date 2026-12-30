@@ -56,6 +56,7 @@
   - [x] 6: ייצוא וייבוא
   - [x] 7: AI Engineer כמסלול המומלץ, והתקדמות לפי התפקיד בדף הבית
 - [ ] שלב 5: חיפוש, "הצגת כל הפרק", מצב כהה ובדיקה בטלפון
+  - [ ] 1: לבדוק ולתקן איבוד נתונים לפני שהסקריפט נטען, בבחירת התפקיד ובעורך הקוד
 - [ ] שלב 6: פרקים 25–28, ואז 29, 30 ו-32
 
 ## טכנולוגיה
@@ -93,9 +94,9 @@ src/content/chapters/     קובץ MDX לכל פרק, למשל 31-hybrid-search.
 src/content/tasks/        קובץ MDX לכל משימת קוד: הוראות ורמזים. השם זהה ל-id ב-tasks-31.ts
 src/pages/practice/       דף תרגול לכל משימת קוד
 src/data/curriculum.json  חלקים, פרקים, ליבה ומסלולים. מקור האמת היחיד
-src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, CodeEditor, TaskHelp, ReviewQuestions, Backup, Rubric, Timer
+src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, CodeEditor, TaskHelp, ReviewQuestions, InterviewAnswer, Backup, Rubric, Timer
 src/data/lab-31.ts        נתוני המעבדה של פרק 31. ב-tasks-31.ts: קוד ההתחלה והבדיקות של המשימות
-src/data/questions.ts     השאלות שמופיעות גם בפרק וגם בחזרה. לא משנים id קיים, כי החזרות נשמרות לפיו
+src/data/questions.ts     הבדיקה העצמית ושאלות הראיון, לפרק ולחזרה. לשאלת ראיון יש מצב, רמה, רמז, נקודות לתשובה, טעות ושאלת המשך. לא משנים id קיים, כי החזרות נשמרות לפיו
 src/data/simulations.ts   סימולציות הראיון שמופיעות ב"מה נשאר לתרגל" בדף הבית
 src/layouts/              Base.astro, Chapter.astro
 src/styles/tokens.css     צבעים, גופנים ומרווחים

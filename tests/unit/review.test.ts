@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { questions } from '../../src/data/questions';
+import { questions, reviewQuestions } from '../../src/data/questions';
 import { answer, intervals, reviewStatus, schedule } from '../../src/lib/review';
 
 describe('השאלות', () => {
@@ -19,8 +19,42 @@ describe('השאלות', () => {
         '31-when-not-hybrid',
         '31-rag-wrong-answer',
         '31-reranker-latency',
+        '31-rrf-hurts',
+        '31-small-improvement',
       ]),
     );
+  });
+
+  it('בחזרה נשארו אותן שש שאלות, באותו סדר', () => {
+    expect(reviewQuestions.map(({ id }) => id)).toEqual([
+      '31-bm25-cosine-scale',
+      '31-cross-encoder-cost',
+      '31-recall-ceiling',
+      '31-when-not-hybrid',
+      '31-rag-wrong-answer',
+      '31-reranker-latency',
+    ]);
+  });
+
+  const interview = questions.filter((question) => question.kind === 'interview');
+
+  it('לכל שאלת ראיון יש כל החלקים, ובכל פרק יש שאלה על פשרה', () => {
+    for (const { scenario, title, hint, points, mistake, followUp } of interview) {
+      for (const text of [scenario, title, hint, mistake, followUp, ...points]) expect(text.trim()).not.toBe('');
+      expect(points.length).toBeGreaterThanOrEqual(3);
+      expect(followUp).toMatch(/\?$/);
+    }
+    for (const chapter of new Set(interview.map((question) => question.chapter))) {
+      expect(interview.some((question) => question.chapter === chapter && question.tradeoff)).toBe(true);
+    }
+  });
+
+  it('המספרים בתשובות מחושבים', () => {
+    const points = (id: string) => interview.find((question) => question.id === id)!.points.join(' ');
+    expect(points('31-when-not-hybrid')).toContain(`${Math.round((1 - 0.96) * 100)} שאלות מתוך 100`);
+    expect(points('31-rrf-hurts')).toContain(`שווה ${(2 / (60 + 10)).toFixed(4)}, ומקום 1`);
+    expect(points('31-rrf-hurts')).toContain(`שווה ${(1 / (60 + 1)).toFixed(4)}.`);
+    expect(points('31-small-improvement')).toContain(`הפרש נטו של ${Math.round((0.82 - 0.8) * 200)} שאלות`);
   });
 });
 

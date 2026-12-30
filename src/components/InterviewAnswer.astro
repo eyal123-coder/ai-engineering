@@ -1,0 +1,30 @@
+---
+// מה תשובה טובה כוללת, והטעות הנפוצה. בפרק ובחזרה שבדף הבית.
+import type { InterviewQuestion } from '../data/questions';
+
+type Props = Pick<InterviewQuestion, 'points' | 'mistake'>;
+
+const { points, mistake } = Astro.props;
+---
+
+<ul>
+  {points.map((point) => <li set:html={point} />)}
+</ul>
+<p><b>טעות נפוצה:</b> <Fragment set:html={mistake} /></p>
+
+<style>
+  ul {
+    max-width: var(--text);
+    margin: 0 0 var(--space-3);
+    padding-inline-start: 1.4em;
+    list-style: disc;
+  }
+
+  li + li {
+    margin-block-start: var(--space-1);
+  }
+
+  p {
+    margin: 0 0 var(--space-3);
+  }
+</style>

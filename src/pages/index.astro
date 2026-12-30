@@ -1,7 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
 import Backup from '../components/Backup.astro';
-import { questions } from '../data/questions';
+import InterviewAnswer from '../components/InterviewAnswer.astro';
+import { levelNames, reviewQuestions } from '../data/questions';
 import { simulations } from '../data/simulations';
 import Base from '../layouts/Base.astro';
 import { chapterUrl } from '../lib/chapters';
@@ -72,17 +73,25 @@ const recommendedCount = parts.flatMap((part) => part.chapters).filter(({ number
         <p class="status" tabindex="-1"></p>
         <div class="card" hidden>
           {
-            questions
+            reviewQuestions
               .filter(({ chapter }) => hrefs.has(chapter))
-              .map(({ id, chapter, kind, title, answer }) => (
-                <div data-question={id} data-of={chapter} hidden>
+              .map((question) => (
+                <div data-question={question.id} data-of={question.chapter} hidden>
                   <p class="from">
-                    פרק {chapter}, {kind === 'self' ? 'בדיקה עצמית' : 'שאלת ראיון'}
+                    פרק {question.chapter},{' '}
+                    {question.kind === 'self' ? 'בדיקה עצמית' : `שאלת ראיון, רמה: ${levelNames[question.level]}`}
                   </p>
+                  {question.kind === 'interview' && <p class="scenario" set:html={question.scenario} />}
                   <p class="ask" tabindex="-1">
-                    {title}
+                    {question.title}
                   </p>
-                  <p class="answer" tabindex="-1" hidden set:html={answer} />
+                  <div class="answer" tabindex="-1" hidden>
+                    {question.kind === 'self' ? (
+                      <p set:html={question.answer} />
+                    ) : (
+                      <InterviewAnswer points={question.points} mistake={question.mistake} />
+                    )}
+                  </div>
                 </div>
               ))
           }
@@ -614,7 +623,12 @@ const recommendedCount = parts.flatMap((part) => part.chapters).filter(({ number
     line-height: 1.4;
   }
 
-  .answer {
+  .card .scenario {
+    margin-block-end: 8px;
+  }
+
+  .answer,
+  .scenario {
     font-size: 17px;
   }
 

@@ -1,11 +1,12 @@
 ---
-// השאלות של הפרק מתוך src/data/questions.ts. אותן שאלות חוזרות בדף הבית.
-import { questions, type ReviewQuestion } from '../data/questions';
+// השאלות של הפרק מתוך src/data/questions.ts. רובן חוזרות גם בדף הבית.
+import { levelNames, questions, type Question } from '../data/questions';
+import InterviewAnswer from './InterviewAnswer.astro';
 import Reveal from './Reveal.astro';
 
 interface Props {
   chapter: number;
-  kind: ReviewQuestion['kind'];
+  kind: Question['kind'];
 }
 
 const { chapter, kind } = Astro.props;
@@ -13,4 +14,53 @@ const shown = questions.filter((question) => question.chapter === chapter && que
 if (!shown.length) throw new Error(`אין שאלות ${kind} לפרק ${chapter}`);
 ---
 
-{shown.map(({ title, answer }) => <Reveal title={title}><p set:html={answer} /></Reveal>)}
+{
+  shown.map((question) =>
+    question.kind === 'self' ? (
+      <Reveal title={question.title}>
+        <p set:html={question.answer} />
+      </Reveal>
+    ) : (
+      <div class="interview" data-interview={question.id}>
+        <p class="level">
+          {`רמה: ${levelNames[question.level]}${question.tradeoff ? ', פשרה בין חלופות' : ''}`}
+        </p>
+        <p set:html={question.scenario} />
+        <h4>{question.title}</h4>
+        <Reveal title="רמז">
+          <p set:html={question.hint} />
+        </Reveal>
+        <Reveal title="מה תשובה טובה כוללת">
+          <InterviewAnswer points={question.points} mistake={question.mistake} />
+          <p>
+            <b>שאלת המשך:</b> <Fragment set:html={question.followUp} />
+          </p>
+        </Reveal>
+      </div>
+    ),
+  )
+}
+
+<style>
+  .interview {
+    margin-block-start: var(--space-4);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--line);
+  }
+
+  .interview > p {
+    margin: 0 0 var(--space-2);
+  }
+
+  .interview > .level {
+    margin: 0;
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  h4 {
+    margin: 0 0 var(--space-3);
+    font-size: 19px;
+    line-height: 1.4;
+  }
+</style>
