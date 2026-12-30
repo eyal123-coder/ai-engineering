@@ -121,6 +121,20 @@ test('שתי לשוניות: העורך מתעדכן, ומחיקה מחזירה 
   await expect(inChapter(page, debug.id)).toHaveValue(debug.starter);
 });
 
+test('אתר אחר באותו דומיין שמנקה את האחסון לא מוחק את הקוד שבעורך', async ({ page }) => {
+  await page.goto(practice(debug.id));
+  await editor(page).fill('my code');
+  // כך נראה האירוע כשלשונית אחרת מנקה הכול: בלי מפתח.
+  await page.evaluate((key) => {
+    localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+  }, STORAGE_KEY);
+  await expect(editor(page)).toHaveValue('my code');
+  await editor(page).press('End');
+  await page.keyboard.type('!');
+  expect((await stored(page)).code[debug.id]).toContain('!');
+});
+
 test('קוד שלא נשמר כי אין מקום לא נמחק כשלשונית אחרת שומרת', async ({ page, context }) => {
   await page.goto(practice(debug.id));
   await editor(page).fill('saved');
@@ -244,7 +258,7 @@ test('מצב ראיון: בלי רמזים ופרטי בדיקות, והכול �
   expect(await stored(page)).toEqual({
     version: 1,
     code: { [debug.id]: 'practice code', [key]: 'PASS' },
-    passed: [debug.id],
+    passedInterview: [debug.id],
   });
 
   await mode(page).click();

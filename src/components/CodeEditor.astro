@@ -45,7 +45,7 @@ const rows = task.starter.split('\n').length + 4;
 
 <script>
   import { localScript, runPython, type Outcome, type PythonTest, type TestResult } from '../lib/python';
-  import { loadCode, saveCode, savePassed } from '../lib/storage';
+  import { loadCode, saveCode, savePassed, STORAGE_KEY } from '../lib/storage';
 
   const tasks = [...document.querySelectorAll<HTMLElement>('.editor')];
   const runButtons = tasks.map((task) => task.querySelector<HTMLButtonElement>('.run')!);
@@ -176,7 +176,8 @@ const rows = task.starter.split('\n').length + 4;
       editor.value = code;
       clearResults();
     }
-    window.addEventListener('storage', refresh);
+    // בלי מפתח, אתר אחר באותו דומיין ניקה את כל האחסון. הקוד שבעורך נשאר, ויישמר שוב בהקלדה.
+    window.addEventListener('storage', (event) => event.key === STORAGE_KEY && refresh());
     // חזרה "אחורה" יכולה להציג את הדף כמו שהיה, בלי לטעון אותו מחדש.
     window.addEventListener('pageshow', (event) => event.persisted && refresh());
 
@@ -253,7 +254,9 @@ const rows = task.starter.split('\n').length + 4;
         status.textContent =
           state === 'loading' ? 'טוען Python. ההרצה הראשונה יכולה לקחת חצי דקה ואפילו יותר.' : 'מריץ את הבדיקות…';
       });
-      if (outcome.kind === 'done' && outcome.results.every(({ passed }) => passed)) savePassed(id);
+      if (outcome.kind === 'done' && outcome.results.every(({ passed }) => passed)) {
+        savePassed(id, startedIn === interviewKey ? 'interview' : 'practice');
+      }
       // אם עברו בין תרגול לראיון בזמן ההרצה, התוצאה שייכת לקוד אחר ולא מוצגת.
       if (key === startedIn) {
         const [message, details] = describe(outcome, code, tests, key === interviewKey);

@@ -5,7 +5,8 @@ test('הדף בעברית ומימין לשמאל', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('body')).toHaveCSS('direction', 'rtl');
-  await expect(page.locator('pre')).toHaveCSS('direction', 'ltr');
+  await page.goto('./chapters/31-hybrid-search/#bm25');
+  await expect(page.locator('.step.current pre').first()).toHaveCSS('direction', 'ltr');
 });
 
 const themes = [
@@ -27,8 +28,10 @@ for (const width of [375, 1280]) {
         await expect(html).toHaveCSS('color-scheme', dark ? 'dark' : 'light');
         await expect(body).toHaveCSS('background-color', dark ? 'rgb(22, 19, 46)' : 'rgb(255, 255, 255)');
         await expect(body).toHaveCSS('color', dark ? 'rgb(241, 239, 251)' : 'rgb(27, 23, 64)');
-        await expect(page.locator('.button-primary')).toHaveCSS('background-color', 'rgb(255, 208, 46)');
-        await expect(page.locator('.button-primary')).toHaveCSS('color', 'rgb(27, 23, 64)');
+        if (path === './404.html') {
+          await expect(page.locator('.button-primary')).toHaveCSS('background-color', 'rgb(255, 208, 46)');
+          await expect(page.locator('.button-primary')).toHaveCSS('color', 'rgb(27, 23, 64)');
+        }
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
@@ -52,7 +55,7 @@ test('הראש צהוב בדף הבית, ולבן עם קו תחתון בשאר 
 test('הגופנים נטענים מהאתר עצמו', async ({ page, baseURL }) => {
   const requests: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
-  await page.goto('./');
+  await page.goto('./chapters/31-hybrid-search/#bm25');
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts]
@@ -106,7 +109,6 @@ test.describe('בלי JavaScript', () => {
   test('התוכן והעיצוב מוצגים', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('הנדסת בינה מלאכותית');
-    await expect(page.locator('pre')).toBeVisible();
     await expect(page.locator('h1')).toHaveCSS('font-family', /Suez One/);
   });
 });

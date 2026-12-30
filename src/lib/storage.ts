@@ -5,8 +5,10 @@ interface Saved {
   code: Record<string, string>;
   /** הסעיפים שסומנו בכל מחוון. חסר אצל מי ששמר לפני שהמחוון נוסף. */
   rubric?: Record<string, string[]>;
-  /** משימות הקוד שכל הבדיקות שלהן עברו לפחות פעם אחת. */
+  /** משימות שעברו בתרגול. כולל סימונים ישנים, מלפני שראיון נשמר בנפרד. */
   passed?: string[];
+  /** משימות שעברו במצב ראיון. */
+  passedInterview?: string[];
   /** ההתקדמות בכל פרק, לפי מספר הפרק. */
   chapters?: Record<string, ChapterProgress>;
   /** הפרק האחרון שלמדו בו. */
@@ -24,6 +26,7 @@ export interface ChapterProgress {
   finished?: string;
 }
 
+/** המפתח היחיד של האתר. אתרים אחרים באותו דומיין חולקים את האחסון, ולכן אין שימוש ב-clear(). */
 export const STORAGE_KEY = 'ai-engineering';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -132,20 +135,36 @@ export function saveTrack(track: string, store: () => Store = () => localStorage
   return update(() => ({ track }), store);
 }
 
-function readPassed({ passed = [] }: Saved): string[] {
-  if (!Array.isArray(passed)) throw new Error('unknown format');
-  return passed;
+/** המשימות שכל הבדיקות שלהן עברו, לפי המקום שבו זה קרה. */
+export interface Passed {
+  practice: string[];
+  interview: string[];
 }
 
-/** המשימות שכל הבדיקות שלהן עברו. */
-export function loadPassed(store: () => Store = () => localStorage): { ok: boolean; passed: string[] } {
+function readPassed({ passed = [], passedInterview = [] }: Saved): Passed {
+  if (!Array.isArray(passed) || !Array.isArray(passedInterview)) throw new Error('unknown format');
+  return { practice: passed, interview: passedInterview };
+}
+
+export function loadPassed(store: () => Store = () => localStorage): { ok: boolean } & Passed {
   try {
-    return { ok: true, passed: readPassed(read(store())) };
+    return { ok: true, ...readPassed(read(store())) };
   } catch {
-    return { ok: false, passed: [] };
+    return { ok: false, practice: [], interview: [] };
   }
 }
 
-export function savePassed(task: string, store: () => Store = () => localStorage): boolean {
-  return update((saved) => ({ passed: [...new Set([...readPassed(saved), task])] }), store);
+export function savePassed(task: string, mode: keyof Passed, store: () => Store = () => localStorage): boolean {
+  const field = mode === 'interview' ? 'passedInterview' : 'passed';
+  return update((saved) => ({ [field]: [...new Set([...readPassed(saved)[mode], task])] }), store);
+}
+
+/** הפרק האחרון שלמדו בו. */
+export function loadCurrent(store: () => Store = () => localStorage): { ok: boolean; current?: number } {
+  try {
+    const { current } = read(store());
+    return { ok: true, current: typeof current === 'number' ? current : undefined };
+  } catch {
+    return { ok: false };
+  }
 }

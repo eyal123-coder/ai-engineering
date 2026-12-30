@@ -1,9 +1,35 @@
 ---
-// דף זמני לשלב 1: מציג את הצבעים, הגופנים והכיוון. יוחלף בדף הבית בשלב 4.
+import { getCollection } from 'astro:content';
+import { simulations } from '../data/simulations';
 import Base from '../layouts/Base.astro';
+import { chapterUrl } from '../lib/chapters';
+import { chapters, choices, choicesOf, parts, rtlOrder } from '../lib/curriculum';
+import type { ReadyChapter } from '../lib/home';
+import { getTasks } from '../lib/tasks';
+import { url } from '../lib/url';
 
-const code = `def rrf(rank, k=60):
-    return 1 / (k + rank)`;
+const ready: ReadyChapter[] = await Promise.all(
+  (await getCollection('chapters', ({ data }) => data.status === 'ready'))
+    .sort((a, b) => a.data.number - b.data.number)
+    .map(async ({ data: { number, title, steps } }) => ({
+      number,
+      title: rtlOrder(title),
+      href: (await chapterUrl(number))!,
+      steps,
+    })),
+);
+const hrefs = new Map(ready.map(({ number, href }) => [number, href]));
+const first = ready[0]!;
+
+const tasks = (await getTasks())
+  .filter(({ draft }) => !draft)
+  .sort((a, b) => a.entry.data.chapter - b.entry.data.chapter || a.entry.data.order - b.entry.data.order);
+
+/** מה שהסקריפט צריך. ההתקדמות עצמה נקראת מהדפדפן. */
+const data = {
+  ready,
+  tracks: Object.fromEntries(choices.map(({ id, title }) => [id, id === 'core' ? title : `מסלול ${title}`])),
+};
 ---
 
 <Base
@@ -11,114 +37,428 @@ const code = `def rrf(rank, k=60):
   description="אתר לימוד בעברית להכנה לראיונות ולעבודה בתפקידי AI ו־ML."
   markHeader
 >
-  <div class="hero">
-    <div class="wrap">
-      <h1>הנדסת בינה מלאכותית</h1>
-      <p>אתר לימוד בעברית להכנה לראיונות ולעבודה בתפקידי AI ו־ML. האתר בבנייה, וזה דף זמני.</p>
+  <span slot="header" class="track" hidden></span>
+
+  {/* מה שכתוב כאן מוצג למשתמש חדש ובלי JavaScript. הסקריפט מחליף אותו לפי ההתקדמות. */}
+  <div class="home-page" data-home={JSON.stringify(data)}>
+    <div class="hero">
+      <div class="wrap">
+        <div class="resume">
+          <h1>הנדסת בינה מלאכותית</h1>
+          <p class="text">
+            אתר לימוד בעברית להכנה לראיונות ולעבודה בתפקידי AI ו־ML. כל פרק משלב הסבר, תרגול קוד ושאלות ראיון.
+            מתחילים בפרק {first.number}, {first.title}.
+          </p>
+          <div class="bar" aria-hidden="true" hidden></div>
+          <p class="unsaved" aria-live="polite"></p>
+        </div>
+        <div class="links">
+          <a class="button main-link" href={first.href}>להתחיל ללמוד</a>
+          <a class="button second-link" href={url('/toc/')}>לתוכן העניינים</a>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <div class="wrap sections">
-    <section>
-      <h2>טקסט</h2>
-      <p>
-        ב־RRF מחשבים לכל מסמך <bdi dir="ltr">1 / (k + rank)</bdi> ומחברים. לכן <mark
-          >מסמך ששתי השיטות מצאו מקבל יתרון</mark
-        >. השלב הבא הוא Reranking.
-      </p>
-      <p class="soft">זה טקסט משני, עם <a href="#colors">קישור לצבעים</a>.</p>
-    </section>
+    <div class="wrap columns">
+      <section class="map" aria-labelledby="map">
+        <h2 id="map">{chapters.length} פרקים</h2>
+        <p class="legend">כל ריבוע הוא פרק. צהוב עם ✓ הושלם, מסגרת עבה היא הפרק הנוכחי.</p>
+        <p class="unwritten">פרקים בלי קישור טרם נכתבו.</p>
+        <p class="choose">
+          אפשר <a href={url('/toc/')}>לבחור תפקיד בתוכן העניינים</a>, והמפה תציג רק את הפרקים שלו.
+        </p>
+        {
+          parts.map((part) => (
+            <div class="part">
+              <h3>{part.title}</h3>
+              <ol role="list">
+                {part.chapters.map(({ number, title }) => {
+                  const href = hrefs.get(number);
+                  const Cell = href ? 'a' : 'span';
+                  return (
+                    <li data-chapter={number} data-choices={choicesOf(number).join(' ')}>
+                      <Cell class="cell" href={href} title={title}>
+                        <span class="check" aria-hidden="true" hidden>
+                          ✓
+                        </span>
+                        <span>{number}</span>
+                        <span class="sr">
+                          : {title}
+                          <span class="state" />
+                        </span>
+                      </Cell>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ))
+        }
+      </section>
 
-    <section>
-      <h2>קוד</h2>
-      <pre dir="ltr" tabindex="0" aria-label="דוגמת קוד"><code>{code}</code></pre>
-    </section>
-
-    <section>
-      <h2>כפתורים והתקדמות</h2>
-      <div class="row">
-        <button class="button button-primary" type="button">פעולה ראשית</button>
-        <button class="button" type="button">פעולה משנית</button>
-      </div>
-      <p class="steps-label">צעד 3 מתוך 6 (דוגמה)</p>
-      <div class="steps" aria-hidden="true">
-        <span class="done"></span><span class="done"></span><span class="now"></span><span></span><span
-        ></span><span></span>
-      </div>
-    </section>
-
-    <section id="colors">
-      <h2>צבעי מצב</h2>
-      <p><b class="pass">עבר</b> הסכמה בין הרשימות מנצחת (דוגמה)</p>
-      <p><b class="fail">נכשל</b> מותר רק מסמך אחד (דוגמה)</p>
-    </section>
+      <section class="left" aria-labelledby="left">
+        <h2 id="left">מה נשאר לתרגל</h2>
+        <p class="all-done" hidden>סיימתם את כל התרגול שמוכן כרגע.</p>
+        <ul role="list">
+          {
+            tasks.map(({ id, practiceHref, entry: { data: { chapter, order, title } } }) => (
+              <li data-task={id}>
+                <a href={practiceHref}>{title}</a>
+                <span class="note" data-new={`פרק ${chapter}, משימת קוד ${order}`}>
+                  פרק {chapter}, משימת קוד {order}
+                </span>
+              </li>
+            ))
+          }
+          {
+            simulations
+              .filter(({ chapter }) => hrefs.has(chapter))
+              .map(({ id, chapter, step, title }) => (
+                <li data-rubric={id}>
+                  <a href={`${hrefs.get(chapter)}#${step}`}>{title}</a>
+                  <span class="note">פרק {chapter}, עם שעון ומחוון</span>
+                </li>
+              ))
+          }
+        </ul>
+      </section>
+    </div>
   </div>
 </Base>
 
+<script>
+  import { nextTask, resume, taskState, type ReadyChapter } from '../lib/home';
+  import { loadChapter, loadCurrent, loadPassed, loadRubric, loadTrack, STORAGE_KEY } from '../lib/storage';
+
+  const root = document.querySelector<HTMLElement>('.home-page')!;
+  const { ready, tracks }: { ready: ReadyChapter[]; tracks: Record<string, string> } = JSON.parse(root.dataset.home!);
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
+
+  const tasks = all('[data-task]');
+  const main = find<HTMLAnchorElement>('.main-link');
+  const second = find<HTMLAnchorElement>('.second-link');
+
+  function drawHero(current: number | undefined) {
+    const chapter = ready.find(({ number }) => number === current);
+    if (!chapter) return;
+    const { heading, text, bar, link } = resume(chapter, loadChapter(chapter.number).progress);
+    find('h1').textContent = heading;
+    find('.text').textContent = text;
+    find('.bar').hidden = false;
+    find('.bar').replaceChildren(
+      ...bar.map((state) => Object.assign(document.createElement('span'), { className: state })),
+    );
+    main.textContent = link.label;
+    main.href = link.href;
+    const next = nextTask(tasks.map(({ dataset }) => dataset.task!), loadPassed());
+    if (!next) return;
+    second.textContent = 'לתרגל קוד';
+    second.href = tasks.find(({ dataset }) => dataset.task === next)!.querySelector('a')!.href;
+  }
+
+  function drawMap(current: number | undefined) {
+    const { track = 'all' } = loadTrack();
+    const name = tracks[track];
+    const label = document.querySelector<HTMLElement>('.track')!;
+    label.textContent = name ?? '';
+    label.hidden = !name;
+    find('.choose').hidden = !!name;
+
+    let shown = 0;
+    let finished = 0;
+    for (const item of all('[data-chapter]')) {
+      const number = Number(item.dataset.chapter);
+      item.hidden = !!name && !item.dataset.choices!.split(' ').includes(track);
+      const done = ready.some((chapter) => chapter.number === number) && !!loadChapter(number).progress.finished;
+      const now = number === current;
+      item.classList.toggle('done', done);
+      item.classList.toggle('now', now);
+      item.querySelector<HTMLElement>('.check')!.hidden = !done;
+      item.querySelector('.state')!.textContent = `${done ? ', הושלם' : ''}${now ? ', הפרק הנוכחי' : ''}`;
+      if (item.hidden) continue;
+      shown++;
+      if (done) finished++;
+    }
+    for (const part of all('.part')) part.hidden = !part.querySelector('li:not([hidden])');
+    find('#map').textContent = `${finished} מתוך ${shown} פרקים${name ? ' במסלול' : ''}`;
+  }
+
+  function drawLeft() {
+    const passed = loadPassed();
+    for (const item of tasks) {
+      const state = taskState(item.dataset.task!, passed);
+      const note = item.querySelector<HTMLElement>('.note')!;
+      item.hidden = state === 'done';
+      note.textContent = state === 'practice' ? 'עברה בתרגול, נסו בראיון' : note.dataset.new!;
+    }
+    for (const item of all('[data-rubric]')) item.hidden = loadRubric(item.dataset.rubric!).checked.length > 0;
+    find('.all-done').hidden = all('.left li').some(({ hidden }) => !hidden);
+  }
+
+  function draw() {
+    const { ok, current } = loadCurrent();
+    drawHero(current);
+    drawMap(current);
+    drawLeft();
+    find('.unsaved').textContent = ok ? '' : 'השמירה בדפדפן לא זמינה, ולכן אי אפשר להציג את ההתקדמות.';
+  }
+
+  draw();
+  // הדף מתעדכן כשלומדים בלשונית אחרת, וכשחוזרים אליו "אחורה".
+  window.addEventListener('storage', ({ key }) => key === STORAGE_KEY && draw());
+  window.addEventListener('pageshow', ({ persisted }) => persisted && draw());
+</script>
+
 <style>
+  /* חזק יותר מ-display של הרכיבים עצמם. */
+  [hidden] {
+    display: none !important;
+  }
+
+  .track {
+    flex: 1;
+    align-self: center;
+    font-size: 16px;
+  }
+
   .hero {
-    padding-block: var(--space-2) var(--space-5);
+    padding-block: var(--space-3) 40px;
     background: var(--mark);
   }
 
-  .hero p {
+  .hero .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4) 60px;
+  }
+
+  .resume {
+    flex: 999 1 460px;
+    min-width: 0;
+  }
+
+  h1 {
+    margin-block-end: 12px;
+    line-height: 1.1;
+  }
+
+  .text {
     margin: 0;
     font-size: 19px;
   }
 
-  .sections {
-    display: grid;
-    gap: var(--space-5);
-    padding-block: var(--space-5) var(--space-6);
-  }
-
-  section {
-    min-width: 0;
-    max-width: 760px;
-  }
-
-  .soft {
-    color: var(--soft);
-  }
-
-  .row {
+  .bar {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 5px;
+    max-width: 460px;
+    margin-block-start: 20px;
   }
 
-  .steps-label {
-    margin: var(--space-4) 0 var(--space-2);
+  .bar :global(span) {
+    flex: 1;
+    height: 12px;
+    border: 2px solid var(--ink);
+  }
+
+  .bar :global(.done) {
+    background: var(--ink);
+  }
+
+  .bar :global(.now) {
+    background: var(--bg);
+  }
+
+  .unsaved {
+    margin: var(--space-3) 0 0;
     font-size: 16px;
     font-weight: 700;
   }
 
-  .steps {
+  .unsaved:empty {
+    display: none;
+  }
+
+  .links {
     display: flex;
-    gap: var(--space-1);
-    max-width: 460px;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
-  .steps span {
+  .links .button {
+    background: none;
+    font-size: 18px;
+  }
+
+  .links .main-link,
+  .links .main-link:hover {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .columns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 48px 64px;
+    padding-block: 44px var(--space-6);
+  }
+
+  .map {
+    flex: 999 1 520px;
+    min-width: 0;
+  }
+
+  h2 {
+    margin-block-end: var(--space-1);
+  }
+
+  .legend,
+  .choose {
+    margin: 0;
+    color: var(--soft);
+    font-size: 17px;
+  }
+
+  .choose a {
+    color: inherit;
+  }
+
+  .unwritten {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .part {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1) 16px;
+    padding-block: 7px;
+    border-block-end: 1px solid var(--track);
+  }
+
+  .part:first-of-type {
+    margin-block-start: var(--space-3);
+  }
+
+  h3 {
+    flex: 0 0 176px;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+
+  ol,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ol {
     flex: 1;
-    height: 10px;
-    background: var(--track);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 10px;
   }
 
-  .steps .done {
+  .cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 34px;
+    height: 30px;
+    padding-inline: 3px;
+    border: 1px solid var(--soft);
+    color: var(--soft);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  a.cell {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  /* אזור הלחיצה 44px. הרווח בין הריבועים מתאים לו, ולכן אין חפיפה. */
+  a.cell::after {
+    content: '';
+    position: absolute;
+    inset: -8px -6px;
+  }
+
+  .done .cell {
+    border-color: var(--accent);
     background: var(--accent);
+    color: var(--on-accent);
   }
 
-  .steps .now {
-    border: 2px solid var(--ink);
-    background: var(--bg);
+  .now .cell {
+    border: 3px solid var(--ink);
   }
 
-  .pass {
-    color: var(--blue);
+  /* האזור נמדד מהצד הפנימי של המסגרת, והיא כאן עבה יותר. */
+  .now a.cell::after {
+    inset: -10px -8px;
   }
 
-  .fail {
-    color: var(--red);
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .left {
+    flex: 1 1 340px;
+    min-width: 0;
+  }
+
+  .left li {
+    display: grid;
+    padding-block: var(--space-1) 10px;
+    border-block-end: 1px solid var(--track);
+    line-height: 1.4;
+  }
+
+  .left a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+  }
+
+  .note {
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  @media (max-width: 560px) {
+    /* שורה משלו מתחת לכותרת האתר, כדי שהקישור לתוכן העניינים יישאר למעלה. */
+    .track {
+      flex-basis: 100%;
+      order: 1;
+    }
+
+    .links,
+    .links .button {
+      width: 100%;
+      justify-content: center;
+    }
+
+    .part {
+      flex-wrap: wrap;
+    }
+
+    h3 {
+      flex-basis: 100%;
+    }
   }
 </style>

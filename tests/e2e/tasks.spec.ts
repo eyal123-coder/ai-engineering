@@ -80,7 +80,7 @@ test.describe('Python אמיתי', () => {
     const editor = page.locator('.editor');
     for (let attempt = 0; attempt < 3; attempt++) {
       await page.goto('./practice/31-ndcg/');
-      await page.evaluate(() => localStorage.clear());
+      await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
       await page.reload();
       await page.locator('.mode').click();
       await editor.locator('textarea').fill('def ndcg_at_k(results, relevance, k)\n    pass');

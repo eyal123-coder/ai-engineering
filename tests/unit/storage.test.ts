@@ -1,7 +1,10 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   loadChapter,
   loadCode,
+  loadCurrent,
   loadPassed,
   loadRubric,
   loadTrack,
@@ -144,21 +147,63 @@ describe('שמירת ההתקדמות', () => {
 });
 
 describe('משימות שעברו', () => {
-  it('נשמרות פעם אחת, ונשארות גם כשהקוד נמחק', () => {
+  it('תרגול וראיון נשמרים בנפרד, פעם אחת, ונשארים גם כשהקוד נמחק', () => {
     const { store, raw } = memory('{"version":1,"code":{"a":"x"}}');
-    expect(loadPassed(store)).toEqual({ ok: true, passed: [] });
-    expect(savePassed('a', store)).toBe(true);
-    savePassed('b', store);
-    savePassed('a', store);
+    expect(loadPassed(store)).toEqual({ ok: true, practice: [], interview: [] });
+    expect(savePassed('a', 'practice', store)).toBe(true);
+    savePassed('b', 'interview', store);
+    savePassed('b', 'interview', store);
+    savePassed('a', 'practice', store);
     saveCode('a', undefined, store);
-    expect(loadPassed(store).passed).toEqual(['a', 'b']);
-    expect(JSON.parse(raw()!)).toEqual({ version: 1, code: {}, passed: ['a', 'b'] });
+    expect(loadPassed(store)).toEqual({ ok: true, practice: ['a'], interview: ['b'] });
+    expect(JSON.parse(raw()!)).toEqual({ version: 1, code: {}, passed: ['a'], passedInterview: ['b'] });
   });
 
-  it('נתון פגום לא נדרס', () => {
-    const { store, raw } = memory('{"version":1,"code":{},"passed":5}');
-    expect(loadPassed(store)).toEqual({ ok: false, passed: [] });
-    expect(savePassed('a', store)).toBe(false);
-    expect(JSON.parse(raw()!).passed).toBe(5);
+  it('סימון ישן, שלא ידוע מאיפה הגיע, נחשב כתרגול ולא נמחק', () => {
+    const { store, raw } = memory('{"version":1,"code":{},"passed":["old"]}');
+    expect(loadPassed(store)).toEqual({ ok: true, practice: ['old'], interview: [] });
+    savePassed('new', 'interview', store);
+    savePassed('old', 'interview', store);
+    expect(JSON.parse(raw()!)).toEqual({ version: 1, code: {}, passed: ['old'], passedInterview: ['new', 'old'] });
+  });
+
+  it.each(['passed', 'passedInterview'])('נתון פגום ב-%s לא נדרס', (field) => {
+    const { store, raw } = memory(`{"version":1,"code":{},"${field}":5}`);
+    expect(loadPassed(store)).toEqual({ ok: false, practice: [], interview: [] });
+    expect(savePassed('a', 'practice', store)).toBe(false);
+    expect(savePassed('a', 'interview', store)).toBe(false);
+    expect(JSON.parse(raw()!)[field]).toBe(5);
+  });
+});
+
+it('הפרק האחרון', () => {
+  const { store } = memory();
+  expect(loadCurrent(store)).toEqual({ ok: true, current: undefined });
+  saveChapter(31, (progress) => progress, store);
+  expect(loadCurrent(store)).toEqual({ ok: true, current: 31 });
+  expect(loadCurrent(memory('garbage').store)).toEqual({ ok: false });
+  expect(loadCurrent(memory('{"version":1,"code":{},"current":"x"}').store).current).toBeUndefined();
+});
+
+describe('האחסון משותף עם אתרים אחרים באותו דומיין', () => {
+  const files = (folder: string) =>
+    readdirSync(folder, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(ts|astro|mdx|js|mjs)$/.test(entry.name))
+      .map((entry) => join(entry.parentPath, entry.name));
+  const code = files('src').map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+
+  it('רק storage.ts נוגע באחסון, והמפתח היחיד מתחיל בשם הפרויקט', () => {
+    expect(STORAGE_KEY).toMatch(/^ai-engineering/);
+    const used = code.filter(({ text }) => /\b(localStorage|sessionStorage|indexedDB)\b/.test(text));
+    expect(used.map(({ file }) => file)).toEqual([join('src', 'lib', 'storage.ts')]);
+    const keys = [...used[0]!.text.matchAll(/\.(?:getItem|setItem|removeItem)\((\w+|'[^']*')/g)].map(([, key]) => key);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(new Set(keys)).toEqual(new Set(['STORAGE_KEY']));
+  });
+
+  it('אין clear() על האחסון, לא באתר ולא בבדיקות הדפדפן', () => {
+    const tests = files(join('tests', 'e2e')).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+    const clearing = [...code, ...tests].filter(({ text }) => /[sS]torage\s*\.\s*clear\s*\(/.test(text));
+    expect(clearing.map(({ file }) => file)).toEqual([]);
   });
 });
