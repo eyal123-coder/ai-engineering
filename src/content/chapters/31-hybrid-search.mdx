@@ -25,7 +25,9 @@ import Meta from '../../components/Meta.astro';
 import Question from '../../components/Question.astro';
 import Reveal from '../../components/Reveal.astro';
 import RrfSliders from '../../components/RrfSliders.astro';
+import Rubric from '../../components/Rubric.astro';
 import Step from '../../components/Step.astro';
+import Timer from '../../components/Timer.astro';
 import { debug, fuse, ndcg } from '../../data/tasks-31';
 
 <Step id="why" title="כל חיפוש עיוור למשהו אחר">
@@ -449,7 +451,30 @@ MRR מסתכל רק על המסמך הנכון הראשון. NDCG מתאים כ�
 
 <Step id="interview" title="ראיון ומשימת בית">
 
-{/* 3ב: כאן נכנסת סימולציית System Design, עם השעון והמחוון. */}
+### סימולציה: סבב System Design
+
+**איפה פוגשים את זה:** בראיון מקבלים דרישות כלליות, ומצפים שתשאלו, תבחרו ותנמקו. בעבודה אותן החלטות נכנסות למסמך תכנון, לפני שכותבים קוד.
+
+**השאלה:** ״תכננו חיפוש פנימי לחברה עם 10 מיליון מסמכים בעברית ובאנגלית. לכל עובד יש הרשאות אחרות. התשובה צריכה לחזור בתוך חצי שנייה.״
+
+הפעילו את השעון, דברו בקול וציירו על דף. אפשר גם להקליט את עצמכם.
+
+<Timer minutes={35} />
+
+<Rubric
+  id="31-design"
+  items={[
+    { id: 'questions', title: 'שאלתי לפני שתכננתי', text: 'כמה שאלות בשנייה, כל כמה זמן מסמכים משתנים, ומה נחשב תשובה טובה.' },
+    { id: 'permissions', title: 'הרשאות בתוך החיפוש', text: 'הסינון קורה לפני המיזוג, והסברתי מה קורה כשהרשאה מתבטלת.' },
+    { id: 'latency', title: 'תקציב זמן במספרים', text: 'חילקתי 500 אלפיות שנייה בין Embedding, חיפוש, Reranker ורשת.' },
+    { id: 'memory', title: 'גודל האינדקס', text: 'הערכתי זיכרון. למשל, 10 מיליון וקטורים של 1,024 מספרי <bdi>float32</bdi> הם כ־<bdi>41GB</bdi>, עוד לפני חלוקה ל־Chunks.' },
+    { id: 'hebrew', title: 'עברית', text: 'התייחסתי לתחיליות ולמודל רב־לשוני.' },
+    { id: 'evaluation', title: 'מדידה', text: 'סט בדיקה, Recall לכל שלב, ומדד משתמשים אחרי העלייה לאוויר.' },
+    { id: 'failures', title: 'כשלים', text: 'מה המשתמש מקבל כשה־Reranker איטי או נופל.' },
+    { id: 'tradeoffs', title: 'ויתורים', text: 'הצגתי לפחות חלופה אחת, ואמרתי למה לא בחרתי בה.' },
+  ]}
+/>
+
 ### שאלות ראיון
 
 ענו בקול לפני שפותחים.

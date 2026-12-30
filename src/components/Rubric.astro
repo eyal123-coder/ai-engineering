@@ -1,0 +1,111 @@
+---
+import Reveal from './Reveal.astro';
+
+interface Props {
+  /** המזהה שלפיו הסימונים נשמרים בדפדפן. לא משנים אותו אחרי הפרסום. */
+  id: string;
+  /** ה-id של כל סעיף נשמר גם הוא. ב-text מותר HTML, למשל <bdi>. */
+  items: { id: string; title: string; text: string }[];
+}
+
+const { id, items } = Astro.props;
+---
+
+<div class="rubric" data-rubric={id}>
+  <Reveal title="המחוון: פתחו רק אחרי שסיימתם">
+    <fieldset>
+      <legend>סמנו רק מה שאמרתם בקול או כתבתם</legend>
+      {
+        items.map((item) => (
+          <label>
+            <input type="checkbox" value={item.id} autocomplete="off" />
+            <span>
+              <b>{item.title}:</b> <Fragment set:html={item.text} />
+            </span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <p class="summary" aria-live="polite"></p>
+    <p class="saving"></p>
+  </Reveal>
+</div>
+
+<script>
+  import { loadRubric, saveRubric } from '../lib/storage';
+
+  function advice(count: number, total: number): string {
+    if (count < total / 2) return 'חזרו על הפרק, ונסו שוב בעוד כמה ימים.';
+    if (count < total - 1) return 'בסיס טוב. חזרו רק על הסעיפים שלא סימנתם.';
+    return 'אתם מוכנים לתרגל את השאלה עם אדם שיקשה עליכם.';
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('.rubric')) {
+    const id = root.dataset.rubric!;
+    const boxes = [...root.querySelectorAll<HTMLInputElement>('input')];
+    const checked = () => boxes.filter((box) => box.checked).map((box) => box.value);
+
+    const draw = (saving: boolean) => {
+      const count = checked().length;
+      root.querySelector('.summary')!.textContent = count
+        ? `${count} מתוך ${boxes.length}. ${advice(count, boxes.length)}`
+        : '';
+      root.querySelector('.saving')!.textContent = saving
+        ? 'הסימונים נשמרים בדפדפן הזה בלבד.'
+        : 'השמירה בדפדפן לא זמינה, ולכן הסימונים יימחקו כשתסגרו את הדף.';
+    };
+
+    const saved = loadRubric(id);
+    for (const box of boxes) box.checked = saved.checked.includes(box.value);
+    draw(saved.ok);
+    root.addEventListener('change', () => draw(saveRubric(id, checked())));
+  }
+</script>
+
+<style>
+  fieldset {
+    min-width: 0;
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-block-end: var(--space-2);
+    padding: 0;
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  label {
+    display: flex;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--line);
+    line-height: 1.5;
+    cursor: pointer;
+  }
+
+  input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 3px 0 0;
+    accent-color: var(--ink);
+  }
+
+  .summary {
+    font-weight: 700;
+  }
+
+  .saving {
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  .summary:empty,
+  .saving:empty {
+    display: none;
+  }
+</style>

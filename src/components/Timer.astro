@@ -1,0 +1,116 @@
+---
+// שעון עצר לסימולציה. לא נשמר: רענון מחזיר אותו להתחלה.
+interface Props {
+  minutes: number;
+}
+
+const { minutes } = Astro.props;
+---
+
+<div class="timer" data-minutes={minutes}>
+  <span class="clock" role="timer" aria-label="הזמן שנשאר" dir="ltr">{String(minutes).padStart(2, '0')}:00</span>
+  <button type="button" class="button toggle">הפעלת השעון</button>
+  <button type="button" class="button zero">איפוס</button>
+  <p class="over" aria-live="polite"></p>
+</div>
+<p class="static">השעון כאן צריך JavaScript. קצבו לעצמכם {minutes} דקות בשעון אחר.</p>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('.timer')) {
+    const clock = root.querySelector('.clock')!;
+    const toggle = root.querySelector('.toggle')!;
+    const over = root.querySelector('.over')!;
+    const full = Number(root.dataset.minutes) * 60_000;
+    let left = full;
+    let end = 0;
+    let ticking: ReturnType<typeof setInterval> | undefined;
+
+    function draw() {
+      const seconds = Math.ceil(left / 1000);
+      const two = (value: number) => String(value).padStart(2, '0');
+      clock.textContent = `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`;
+      over.textContent = left ? '' : 'הזמן נגמר. סכמו במשפט אחד ופתחו את המחוון.';
+      toggle.textContent = ticking
+        ? 'עצירת השעון'
+        : left === full
+          ? 'הפעלת השעון'
+          : left
+            ? 'המשך השעון'
+            : 'הפעלה מחדש';
+    }
+
+    function stop() {
+      clearInterval(ticking);
+      ticking = undefined;
+    }
+
+    // לפי שעת הסיום ולא לפי מספר הפעימות, כי הדפדפן מאט טיימרים בלשונית ברקע.
+    function tick() {
+      left = Math.max(0, end - Date.now());
+      if (!left) stop();
+      draw();
+    }
+
+    toggle.addEventListener('click', () => {
+      if (ticking) {
+        // העצירה קודמת לעדכון, כדי שהכפתור יציג "המשך".
+        stop();
+        tick();
+        return;
+      }
+      left ||= full;
+      end = Date.now() + left;
+      ticking = setInterval(tick, 250);
+      draw();
+    });
+
+    root.querySelector('.zero')!.addEventListener('click', () => {
+      stop();
+      left = full;
+      draw();
+    });
+  }
+</script>
+
+<style>
+  .timer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-block: var(--space-3) var(--space-4);
+  }
+
+  .clock {
+    min-width: 2.9em;
+    font: 400 40px/1 var(--font-title);
+    text-align: right;
+  }
+
+  @media (max-width: 560px) {
+    .clock {
+      flex-basis: 100%;
+    }
+  }
+
+  .over {
+    flex: 1 0 100%;
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .over:empty,
+  .static {
+    display: none;
+  }
+
+  @media (scripting: none) {
+    .timer {
+      display: none;
+    }
+
+    .static {
+      display: block;
+    }
+  }
+</style>
