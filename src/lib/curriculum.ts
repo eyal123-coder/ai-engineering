@@ -1,6 +1,7 @@
 import data from '../data/curriculum.json' with { type: 'json' };
 
-export const { parts, core, tracks, projects } = data;
+/** recommended הוא המסלול שמוצג למי שעוד לא בחר תפקיד. */
+export const { parts, core, tracks, recommended, projects } = data;
 
 export const chapters = parts.flatMap((part) => part.chapters);
 

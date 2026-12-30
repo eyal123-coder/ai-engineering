@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chapters, choices, core, projects } from '../../src/lib/curriculum';
+import { chapters, choices, choicesOf, core, projects, recommended } from '../../src/lib/curriculum';
 import { STORAGE_KEY } from '../../src/lib/storage';
 
 const hit = 'rgb(255, 229, 136)';
@@ -20,10 +20,12 @@ function marked(page: Page) {
 
 async function checkChoices(page: Page) {
   await page.goto('./toc/');
-  expect(await marked(page)).toEqual({ core: [], extra: [], highlighted: [] });
-  await expect(page.locator('.summary:visible')).toHaveText('63 פרקים, מהם 38 בליבה המשותפת.');
-  for (const { title, extra, summary } of choices) {
-    await page.getByRole('radio', { name: title, exact: true }).check();
+  await expect(page.locator('input[name="track"]:checked')).toHaveValue(recommended);
+  expect((await marked(page)).highlighted).toEqual(
+    chapters.map(({ number }) => number).filter((number) => choicesOf(number).includes(recommended)),
+  );
+  for (const { id, extra, summary } of choices) {
+    await page.locator(`#track-${id}`).check();
     await expect(page.locator('.summary:visible')).toHaveText(summary);
     expect(await marked(page)).toEqual({
       core,
@@ -33,6 +35,7 @@ async function checkChoices(page: Page) {
   }
   await page.getByRole('radio', { name: 'כל הפרקים' }).check();
   expect(await marked(page)).toEqual({ core: [], extra: [], highlighted: [] });
+  await expect(page.locator('.summary:visible')).toHaveText('63 פרקים, מהם 38 בליבה המשותפת.');
 }
 
 test('63 פרקים, קישור ו"מוכן" רק לפרק 31, ומשפט אחד מעל הרשימה', async ({ page }) => {
@@ -74,17 +77,29 @@ test('כל תפקיד מסמן בדיוק את הפרקים שלו', ({ page }) 
 
 test('התפקיד שנבחר נשמר אחרי רענון, ותפקיד לא מוכר לא משנה כלום', async ({ page }) => {
   await page.goto('./toc/');
-  await page.getByRole('radio', { name: 'AI Engineer' }).check();
+  await page.getByRole('radio', { name: 'MLOps' }).check();
   await page.reload();
-  await expect(page.getByRole('radio', { name: 'AI Engineer' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'MLOps' })).toBeChecked();
   await expect(page.locator('.summary:visible')).toHaveText('43 פרקים: 38 בליבה ועוד 5 בהתמחות.');
   await page.getByRole('radio', { name: 'כל הפרקים' }).check();
   await page.reload();
   await expect(page.getByRole('radio', { name: 'כל הפרקים' })).toBeChecked();
   await page.evaluate((key) => localStorage.setItem(key, '{"version":1,"code":{},"track":"gone"}'), STORAGE_KEY);
   await page.reload();
-  await expect(page.getByRole('radio', { name: 'כל הפרקים' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'AI Engineer' })).toBeChecked();
   await expect(page.locator('.toc .saving')).toBeHidden();
+});
+
+test('המסלול המומלץ ראשון, מסומן במילה, ונשמר רק כשלוחצים עליו', async ({ page }) => {
+  const saved = () => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+  await page.goto('./toc/');
+  const order = await page.locator('input[name="track"]').evaluateAll((all) => all.map((x) => (x as HTMLInputElement).value));
+  expect(order).toEqual(['ai-engineer', 'ml-engineer', 'data-scientist', 'mlops', 'model-development', 'core', 'all']);
+  await expect(page.getByText('מומלץ', { exact: true })).toHaveCount(1);
+  await expect(page.getByRole('radio').first()).toHaveAccessibleName(/^AI Engineer\s+מומלץ$/);
+  expect(await saved()).toBeNull();
+  await page.locator('.options label').first().click();
+  expect(JSON.parse((await saved())!).track).toBe('ai-engineer');
 });
 
 for (const kind of ['חסום', 'פגום'] as const) {
@@ -114,15 +129,16 @@ for (const kind of ['חסום', 'פגום'] as const) {
 
 test('בחירה במקלדת, פוקוס גלוי וגובה 44px', async ({ page }) => {
   await page.goto('./toc/');
-  const first = page.getByRole('radio', { name: 'כל הפרקים' });
+  const first = page.getByRole('radio', { name: 'AI Engineer' });
   await first.focus();
   await page.keyboard.press('ArrowDown');
-  const second = page.getByRole('radio', { name: 'הליבה בלבד' });
+  const second = page.getByRole('radio', { name: 'ML Engineer' });
   await expect(second).toBeChecked();
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).track, STORAGE_KEY)).toBe('ml-engineer');
   await expect(second).toBeFocused();
   await expect(second.locator('+ span')).toHaveCSS('outline-style', 'solid');
   await expect(second.locator('+ span')).toHaveCSS('outline-width', '3px');
-  await expect(second).toHaveAccessibleDescription('38 פרקים שכל תפקיד צריך.');
+  await expect(second).toHaveAccessibleDescription('47 פרקים: 38 בליבה ועוד 9 בהתמחות.');
   for (const label of await page.locator('.options label').all()) {
     expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
@@ -153,10 +169,12 @@ test.describe('בלי JavaScript', () => {
   test('הרשימה מוצגת והבחירה עובדת', async ({ page }) => {
     await page.goto('./toc/');
     await expect(page.locator('[data-chapter]:visible')).toHaveCount(63);
-    await page.getByRole('radio', { name: 'AI Engineer' }).check();
+    await expect(page.getByRole('radio', { name: 'AI Engineer' })).toBeChecked();
     await expect(page.locator('.summary:visible')).toHaveText('43 פרקים: 38 בליבה ועוד 5 בהתמחות.');
     await expect(page.locator('.kind:visible')).toHaveCount(43);
     await expect(page.locator('[data-chapter="32"]')).toHaveCSS('background-color', hit);
     await expect(page.locator('[data-chapter="56"]')).not.toHaveCSS('background-color', hit);
+    await page.getByRole('radio', { name: 'כל הפרקים' }).check();
+    await expect(page.locator('.kind:visible')).toHaveCount(0);
   });
 });

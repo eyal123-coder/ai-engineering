@@ -1,16 +1,18 @@
 ---
 import Base from '../layouts/Base.astro';
 import { chapterUrl } from '../lib/chapters';
-import { chapters, choices, choicesOf, core, parts, projects, rtlOrder } from '../lib/curriculum';
+import { chapters, choices, choicesOf, core, parts, projects, recommended, rtlOrder } from '../lib/curriculum';
 
 /** הקישור לכל פרק מוכן, לפי מספר הפרק. */
 const links = new Map(await Promise.all(chapters.map(async ({ number }) => [number, await chapterUrl(number)] as const)));
 
 const levels: Record<string, string> = { refresher: 'רענון', advanced: 'יתרון' };
 
+// המסלול המומלץ ראשון, אחריו שאר התפקידים, ובסוף האפשרויות שאינן תפקיד.
+const rank = (id: string) => (id === recommended ? 0 : id === 'core' ? 2 : 1);
 const options = [
+  ...choices.toSorted((a, b) => rank(a.id) - rank(b.id)),
   { id: 'all', title: 'כל הפרקים', summary: `${chapters.length} פרקים, מהם ${core.length} בליבה המשותפת.` },
-  ...choices,
 ];
 
 // הבחירה פועלת ב-CSS בלבד, ולכן גם בלי JavaScript. כלל אחד לכל אפשרות, לפי הנתונים.
@@ -48,10 +50,13 @@ ${chapter} .kind { display: inline; }`;
                     name="track"
                     id={`track-${id}`}
                     value={id}
-                    checked={id === 'all'}
+                    checked={id === recommended}
                     aria-describedby={`summary-${id}`}
                   />
-                  <span>{title}</span>
+                  <span>
+                    {title}
+                    {id === recommended && <small>מומלץ</small>}
+                  </span>
                 </label>
               ))
             }
@@ -132,7 +137,8 @@ ${chapter} .kind { display: inline; }`;
   const chosen = radios.find(({ value }) => value === track);
   if (chosen) chosen.checked = true;
   showSaving(ok);
-  for (const radio of radios) radio.addEventListener('change', () => showSaving(saveTrack(radio.value)));
+  // click ולא change, כדי שגם לחיצה על המסלול שכבר מסומן מראש תישמר כבחירה. הוא מופעל גם במקלדת.
+  for (const radio of radios) radio.addEventListener('click', () => showSaving(saveTrack(radio.value)));
 </script>
 
 <style>
@@ -183,6 +189,12 @@ ${chapter} .kind { display: inline; }`;
     min-height: 48px;
     padding: var(--space-1) var(--space-3);
     border: 2px solid var(--ink);
+  }
+
+  small {
+    margin-inline-start: 6px;
+    font-size: 15px;
+    font-weight: 700;
   }
 
   input:checked + span {

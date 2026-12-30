@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextTask, resume, taskState } from '../../src/lib/home';
+import { nextTask, outsideText, resume, shownTrack, taskState, trackProgress } from '../../src/lib/home';
 
 const chapter = {
   number: 31,
@@ -50,5 +50,31 @@ describe('משימות', () => {
     expect(nextTask(['b', 'a'], passed)).toBe('a');
     expect(nextTask(['b', 'c'], passed)).toBe('b');
     expect(nextTask([], passed)).toBeUndefined();
+  });
+});
+
+describe('מסלול', () => {
+  it('בלי בחירה או עם תפקיד לא מוכר מוצג המומלץ, ובחירה מפורשת נשמרת', () => {
+    const shown = (saved?: string) => shownTrack(saved, ['core', 'a', 'b'], 'a');
+    expect([undefined, '', 'gone', 'b', 'core', 'all'].map(shown)).toEqual(['a', 'a', 'a', 'b', 'core', 'all']);
+  });
+
+  it('פרקים שהסתיימו נספרים במסלול ומחוץ לו', () => {
+    const chapters = [
+      { inTrack: true, done: true },
+      { inTrack: true, done: false },
+      { inTrack: false, done: true },
+      { inTrack: false, done: true },
+      { inTrack: false, done: false },
+    ];
+    expect(trackProgress(chapters)).toEqual({ total: 2, finished: 1, outside: 2 });
+  });
+
+  it('השורה על פרקים מחוץ למסלול', () => {
+    expect([0, 1, 2].map(outsideText)).toEqual([
+      '',
+      'ועוד פרק אחד שסיימתם מחוץ למסלול.',
+      'ועוד 2 פרקים שסיימתם מחוץ למסלול.',
+    ]);
   });
 });

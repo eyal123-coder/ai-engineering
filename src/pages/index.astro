@@ -5,7 +5,7 @@ import { questions } from '../data/questions';
 import { simulations } from '../data/simulations';
 import Base from '../layouts/Base.astro';
 import { chapterUrl } from '../lib/chapters';
-import { chapters, choices, choicesOf, parts, rtlOrder } from '../lib/curriculum';
+import { choices, choicesOf, parts, recommended, rtlOrder } from '../lib/curriculum';
 import type { ReadyChapter } from '../lib/home';
 import { getTasks } from '../lib/tasks';
 import { url } from '../lib/url';
@@ -31,7 +31,11 @@ const tasks = (await getTasks())
 const data = {
   ready,
   tracks: Object.fromEntries(choices.map(({ id, title }) => [id, id === 'core' ? title : `מסלול ${title}`])),
+  recommended,
 };
+const recommendedTitle = choices.find(({ id }) => id === recommended)!.title;
+const inRecommended = (number: number) => choicesOf(number).includes(recommended);
+const recommendedCount = parts.flatMap((part) => part.chapters).filter(({ number }) => inRecommended(number)).length;
 ---
 
 <Base
@@ -92,22 +96,26 @@ const data = {
       </section>
 
       <section class="map" aria-labelledby="map">
-        <h2 id="map">{chapters.length} פרקים</h2>
+        <h2 id="map">{recommendedCount} פרקים במסלול</h2>
+        <p class="outside" hidden></p>
+        <p class="choose">
+          <span class="which" data-recommended={`${recommendedTitle}, המסלול המומלץ.`}>
+            {recommendedTitle}, המסלול המומלץ.
+          </span>
+          <a href={url('/toc/')}>לשינוי התפקיד</a>
+        </p>
         <p class="legend">כל ריבוע הוא פרק. צהוב עם ✓ הושלם, מסגרת עבה היא הפרק הנוכחי.</p>
         <p class="unwritten">פרקים בלי קישור טרם נכתבו.</p>
-        <p class="choose">
-          אפשר <a href={url('/toc/')}>לבחור תפקיד בתוכן העניינים</a>, והמפה תציג רק את הפרקים שלו.
-        </p>
         {
           parts.map((part) => (
-            <div class="part">
+            <div class="part" hidden={!part.chapters.some(({ number }) => inRecommended(number))}>
               <h3>{part.title}</h3>
               <ol role="list">
                 {part.chapters.map(({ number, title }) => {
                   const href = hrefs.get(number);
                   const Cell = href ? 'a' : 'span';
                   return (
-                    <li data-chapter={number} data-choices={choicesOf(number).join(' ')}>
+                    <li data-chapter={number} data-choices={choicesOf(number).join(' ')} hidden={!inRecommended(number)}>
                       <Cell class="cell" href={href} title={title}>
                         <span class="check" aria-hidden="true" hidden>
                           ✓
@@ -156,13 +164,21 @@ const data = {
     </div>
 
     <div class="wrap">
-      <Backup tracks={data.tracks} />
+      <Backup tracks={{ ...data.tracks, all: 'כל הפרקים' }} />
     </div>
   </div>
 </Base>
 
 <script>
-  import { nextTask, resume, taskState, type ReadyChapter } from '../lib/home';
+  import {
+    nextTask,
+    outsideText,
+    resume,
+    shownTrack,
+    taskState,
+    trackProgress,
+    type ReadyChapter,
+  } from '../lib/home';
   import { localDay } from '../lib/date';
   import { answer, reviewStatus, schedule } from '../lib/review';
   import {
@@ -177,7 +193,11 @@ const data = {
   } from '../lib/storage';
 
   const root = document.querySelector<HTMLElement>('.home-page')!;
-  const { ready, tracks }: { ready: ReadyChapter[]; tracks: Record<string, string> } = JSON.parse(root.dataset.home!);
+  const {
+    ready,
+    tracks,
+    recommended,
+  }: { ready: ReadyChapter[]; tracks: Record<string, string>; recommended: string } = JSON.parse(root.dataset.home!);
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
 
@@ -221,30 +241,35 @@ const data = {
   }
 
   function drawMap(current: number | undefined) {
-    const { track = 'all' } = loadTrack();
-    const name = Object.hasOwn(tracks, track) ? tracks[track] : undefined;
+    const saved = loadTrack().track;
+    const track = shownTrack(saved, Object.keys(tracks), recommended);
+    const everything = track === 'all';
+    // בלי בחירה המפה מציגה את המסלול המומלץ, והוא לא נשמר ולא מוצג כבחירה.
+    const name = track === saved && !everything ? tracks[track] : undefined;
     const label = document.querySelector<HTMLElement>('.track')!;
     label.textContent = name ?? '';
     label.hidden = !name;
-    find('.choose').hidden = !!name;
+    const which = find('.which');
+    which.textContent = track !== saved ? which.dataset.recommended! : everything ? 'כל הפרקים.' : `${name}.`;
 
-    let shown = 0;
-    let finished = 0;
+    const states = [];
     for (const item of all('[data-chapter]')) {
       const number = Number(item.dataset.chapter);
-      item.hidden = !!name && !item.dataset.choices!.split(' ').includes(track);
+      const inTrack = everything || item.dataset.choices!.split(' ').includes(track);
+      item.hidden = !inTrack;
       const done = ready.some((chapter) => chapter.number === number) && !!loadChapter(number).progress.finished;
       const now = number === current;
       item.classList.toggle('done', done);
       item.classList.toggle('now', now);
       item.querySelector<HTMLElement>('.check')!.hidden = !done;
       item.querySelector('.state')!.textContent = `${done ? ', הושלם' : ''}${now ? ', הפרק הנוכחי' : ''}`;
-      if (item.hidden) continue;
-      shown++;
-      if (done) finished++;
+      states.push({ inTrack, done });
     }
     for (const part of all('.part')) part.hidden = !part.querySelector('li:not([hidden])');
-    find('#map').textContent = `${finished} מתוך ${shown} פרקים${name ? ' במסלול' : ''}`;
+    const { total, finished, outside } = trackProgress(states);
+    find('#map').textContent = `${finished} מתוך ${total} פרקים${everything ? '' : ' במסלול'}`;
+    find('.outside').textContent = outsideText(outside);
+    find('.outside').hidden = !outside;
   }
 
   function drawLeft() {
@@ -459,8 +484,15 @@ const data = {
     font-size: 17px;
   }
 
+  /* הריפוד מגדיל את אזור הלחיצה ל-44px. הקישור inline, ולכן גובה השורה לא משתנה. */
   .choose a {
+    padding-block: 11px;
     color: inherit;
+  }
+
+  .outside {
+    margin: 0;
+    font-weight: 700;
   }
 
   .unwritten {

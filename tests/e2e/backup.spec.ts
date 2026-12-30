@@ -168,13 +168,20 @@ test('תגית script בקובץ לא רצה: בקוד היא מוצגת כטק�
   await clean();
 });
 
+test('"כל הפרקים" שנבחר מופיע בסיכום', async ({ page }) => {
+  await open(page);
+  await choose(page, backup({ ...theirs, track: 'all' }));
+  await expect(panel(page)).toBeVisible();
+  expect((await column(page, '.file')).at(-1)).toBe('כל הפרקים');
+});
+
 test('תפקיד עם שם של שדה מובנה לא מוצג', async ({ page }) => {
   await open(page);
   await choose(page, backup({ ...theirs, track: 'constructor' }));
   expect((await column(page, '.file')).at(-1)).toBe('לא נבחר');
   await button(page, 'להחליף את ההתקדמות').click();
   await expect(page.locator('.track')).toBeHidden();
-  await expect(page.locator('#map')).toHaveText('1 מתוך 63 פרקים');
+  await expect(page.locator('#map')).toHaveText('1 מתוך 43 פרקים במסלול');
 });
 
 test('שמירה שנכשלת: המצב הקודם נשאר, ואפשר לנסות שוב', async ({ page }) => {

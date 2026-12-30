@@ -23,7 +23,11 @@ async function checkNewUser(page: Page) {
   await expect(hero(page).getByRole('link', { name: 'להתחיל ללמוד' })).toHaveAttribute('href', /31-hybrid-search\/$/);
   await expect(hero(page).getByRole('link', { name: 'לתוכן העניינים' })).toBeVisible();
   await expect(page.locator('.bar')).toBeHidden();
-  await expect(cells(page)).toHaveCount(63);
+  await expect(cells(page)).toHaveCount(43);
+  await expect(page.locator('.part:visible')).toHaveCount(12);
+  await expect(page.locator('.which')).toHaveText('AI Engineer, המסלול המומלץ.');
+  await expect(page.getByRole('link', { name: 'לשינוי התפקיד' })).toHaveAttribute('href', /\/toc\/$/);
+  await expect(page.locator('.track')).toBeHidden();
   await expect(page.locator('.check:visible')).toHaveCount(0);
   await expect(page.locator('.map a.cell')).toHaveCount(1);
   await expect(page.getByText('פרקים בלי קישור טרם נכתבו.')).toBeVisible();
@@ -33,8 +37,10 @@ async function checkNewUser(page: Page) {
 test('משתמש חדש', async ({ page }) => {
   await page.goto('./');
   await checkNewUser(page);
-  await expect(page.locator('#map')).toHaveText('0 מתוך 63 פרקים');
-  await expect(page.locator('.choose')).toBeVisible();
+  await expect(page.locator('#map')).toHaveText('0 מתוך 43 פרקים במסלול');
+  await expect(page.locator('.outside')).toBeHidden();
+  // ברירת המחדל לא נשמרת כבחירה.
+  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBeNull();
   await expect(page.locator('.unsaved')).toBeHidden();
   await hero(page).getByRole('link', { name: 'להתחיל ללמוד' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^פרק 31/);
@@ -61,7 +67,7 @@ test('פרק שהסתיים: סימן, טקסט ומספר', async ({ page }) =>
   await open(page, { chapters: { 31: { done: ['why'], step: 'interview', finished: '2026-12-30' } }, current: 31 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('סיימתם את פרק 31');
   await expect(hero(page).getByRole('link', { name: 'לחזור על הפרק' })).toBeVisible();
-  await expect(page.locator('#map')).toHaveText('1 מתוך 63 פרקים');
+  await expect(page.locator('#map')).toHaveText('1 מתוך 43 פרקים במסלול');
   const cell = page.locator('[data-chapter="31"]');
   await expect(cell.locator('.check')).toBeVisible();
   await expect(cell.getByRole('link')).toHaveAccessibleName(/^31\s*: Hybrid Search.*הושלם, הפרק הנוכחי$/);
@@ -77,14 +83,40 @@ test('המפה לפי כל תפקיד', async ({ page }) => {
     );
     await expect(page.locator('#map')).toHaveText(`0 מתוך ${expected.length} פרקים במסלול`);
     await expect(page.locator('.track')).toHaveText(id === 'core' ? title : `מסלול ${title}`);
-    await expect(page.locator('.choose')).toBeHidden();
+    await expect(page.locator('.which')).toHaveText(id === 'core' ? 'הליבה בלבד.' : `מסלול ${title}.`);
     for (const part of await page.locator('.part:visible').all()) expect(await part.locator('li:visible').count()).toBeGreaterThan(0);
   }
-  for (const track of ['all', 'gone']) {
-    await open(page, { track });
-    await expect(cells(page)).toHaveCount(63);
-    await expect(page.locator('.track')).toBeHidden();
-  }
+  await open(page, { track: 'all' });
+  await expect(cells(page)).toHaveCount(63);
+  await expect(page.locator('#map')).toHaveText('0 מתוך 63 פרקים');
+  await expect(page.locator('.which')).toHaveText('כל הפרקים.');
+  await expect(page.locator('.track')).toBeHidden();
+  await open(page, { track: 'gone' });
+  await expect(cells(page)).toHaveCount(43);
+  await expect(page.locator('.which')).toHaveText('AI Engineer, המסלול המומלץ.');
+});
+
+test('שינוי התפקיד מדף הבית לא מוחק התקדמות', async ({ page }) => {
+  await open(page, { ...middle, passed: ['31-fuse'] });
+  await page.getByRole('link', { name: 'לשינוי התפקיד' }).click();
+  await page.getByRole('radio', { name: 'Data Scientist' }).check();
+  await page.goto('./');
+  await expect(page.locator('#map')).toHaveText('0 מתוך 44 פרקים במסלול');
+  await expect(page.locator('.track')).toHaveText('מסלול Data Scientist');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ממשיכים בפרק 31');
+  expect(await stored(page)).toEqual({ version: 1, code: {}, ...middle, passed: ['31-fuse'], track: 'data-scientist' });
+});
+
+test('פרק שהסתיים מחוץ למסלול מוזכר בשורה נפרדת', async ({ page }) => {
+  await open(page, { chapters: { 31: { done: [], finished: '2026-12-30' } }, current: 31 });
+  await expect(page.locator('.outside')).toBeHidden();
+  // הפרק המוכן היחיד הוא בליבה ושייך לכל מסלול, ולכן הבדיקה מוציאה אותו מהמסלולים.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('[data-chapter="31"]')!.dataset.choices = '';
+    document.dispatchEvent(new Event('progress-replaced'));
+  });
+  await expect(page.locator('#map')).toHaveText('0 מתוך 42 פרקים במסלול');
+  await expect(page.locator('.outside')).toHaveText('ועוד פרק אחד שסיימתם מחוץ למסלול.');
 });
 
 test('"מה נשאר לתרגל": תרגול, ראיון, סימולציה והכול הושלם', async ({ page }) => {
@@ -181,7 +213,7 @@ for (const width of [375, 1280]) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(overflow).toBe(0);
-        for (const link of await page.locator('.links a, .left a:visible').all()) {
+        for (const link of await page.locator('.links a, .choose a, .left a:visible').all()) {
           expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         // הלחיצה תופסת גם 6px מעל הריבוע, כי האזור גדול ממנו.
@@ -208,7 +240,7 @@ test.describe('בלי JavaScript', () => {
   test('הדף של משתמש חדש, עם כל הקישורים', async ({ page }) => {
     await page.goto('./');
     await checkNewUser(page);
-    await expect(page.locator('#map')).toHaveText('63 פרקים');
+    await expect(page.locator('#map')).toHaveText('43 פרקים במסלול');
     await expect(page.locator('.backup')).toBeHidden();
     await expect(page.locator('.review')).toBeHidden();
   });

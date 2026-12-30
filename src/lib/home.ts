@@ -49,3 +49,20 @@ export function nextTask(ids: string[], passed: Passed): string | undefined {
   const first = (state: TaskState) => ids.find((id) => taskState(id, passed) === state);
   return first('new') ?? first('practice') ?? ids[0];
 }
+
+/** התפקיד שהמפה מציגה: מה שנבחר, או המסלול המומלץ כשלא נבחר תפקיד או כשהוא כבר לא קיים. */
+export function shownTrack(saved: string | undefined, known: string[], recommended: string): string {
+  return saved === 'all' || (saved && known.includes(saved)) ? saved : recommended;
+}
+
+/** כמה פרקים הסתיימו במסלול, וכמה הסתיימו מחוץ לו. */
+export function trackProgress(chapters: { inTrack: boolean; done: boolean }[]) {
+  const count = (inTrack: boolean) => chapters.filter((chapter) => chapter.inTrack === inTrack && chapter.done).length;
+  return { total: chapters.filter(({ inTrack }) => inTrack).length, finished: count(true), outside: count(false) };
+}
+
+/** השורה על פרקים שהסתיימו ולא מופיעים במפה. */
+export function outsideText(count: number): string {
+  if (!count) return '';
+  return count === 1 ? 'ועוד פרק אחד שסיימתם מחוץ למסלול.' : `ועוד ${count} פרקים שסיימתם מחוץ למסלול.`;
+}

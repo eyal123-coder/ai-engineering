@@ -513,6 +513,7 @@
       ]
     }
   ],
+  "recommended": "ai-engineer",
   "projects": [
     {
       "id": "tabular",

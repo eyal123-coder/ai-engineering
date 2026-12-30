@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chapters, choices, choicesOf, core, parts, projects, rtlOrder, tracks } from '../../src/lib/curriculum';
+import { chapters, choices, choicesOf, core, parts, projects, recommended, rtlOrder, tracks } from '../../src/lib/curriculum';
 
 const numbers = chapters.map((chapter) => chapter.number);
 
@@ -29,6 +29,11 @@ describe('curriculum.json', () => {
   it('חמישה מסלולים עם מזהים שונים', () => {
     expect(new Set(tracks.map((track) => track.id)).size).toBe(5);
     expect(tracks).toHaveLength(5);
+  });
+
+  it('המסלול המומלץ הוא אחד התפקידים', () => {
+    expect(recommended).toBe('ai-engineer');
+    expect(tracks.map(({ id }) => id)).toContain(recommended);
   });
 
   it.each(tracks)('מסלול $id מפנה לפרקים קיימים, בלי כפילות ובלי חפיפה לליבה', (track) => {
