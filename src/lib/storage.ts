@@ -1,5 +1,7 @@
+import { isDay } from './date';
+
 /** ההתקדמות שנשמרת בדפדפן. שינוי מבנה דורש גרסה חדשה והמרה, בלי למחוק נתונים קיימים. */
-interface Saved {
+export interface Saved {
   version: 1;
   /** הקוד שנכתב בכל משימה, לפי המזהה שלה. */
   code: Record<string, string>;
@@ -186,7 +188,7 @@ function readReviews({ review = {} }: Saved): Record<string, Review> {
 
 /** רשומה פגומה נחשבת כשאלה שטרם ענו עליה. */
 const isReview = (value: unknown): value is Review =>
-  isObject(value) && typeof value.days === 'number' && /^\d{4}-\d\d-\d\d$/.test(String(value.due));
+  isObject(value) && typeof value.days === 'number' && isDay(String(value.due));
 
 /** החזרות של כל השאלות שענו עליהן. */
 export function loadReviews(store: () => Store = () => localStorage): { ok: boolean; reviews: Record<string, Review> } {
@@ -200,4 +202,26 @@ export function loadReviews(store: () => Store = () => localStorage): { ok: bool
 
 export function saveReview(id: string, review: Review, store: () => Store = () => localStorage): boolean {
   return update((saved) => ({ review: { ...readReviews(saved), [id]: review } }), store);
+}
+
+/** מה ששמור, כטקסט ובלי בדיקה. לגיבוי, שצריך לעבוד גם כשהנתונים פגומים. */
+export function loadText(store: () => Store = () => localStorage): { ok: boolean; text: string | null } {
+  try {
+    return { ok: true, text: store().getItem(STORAGE_KEY) };
+  } catch {
+    return { ok: false, text: null };
+  }
+}
+
+/**
+ * מחליף את כל ההתקדמות, גם אם מה ששמור פגום. רק אחרי שהקובץ נבדק והלומד אישר.
+ * הכול נכתב ב-setItem אחד, ולכן כישלון משאיר את המצב הקודם.
+ */
+export function replaceAll(saved: Saved, store: () => Store = () => localStorage): boolean {
+  try {
+    store().setItem(STORAGE_KEY, JSON.stringify(saved));
+    return true;
+  } catch {
+    return false;
+  }
 }

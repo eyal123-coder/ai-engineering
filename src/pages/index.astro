@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import Backup from '../components/Backup.astro';
 import { questions } from '../data/questions';
 import { simulations } from '../data/simulations';
 import Base from '../layouts/Base.astro';
@@ -153,6 +154,10 @@ const data = {
         </ul>
       </section>
     </div>
+
+    <div class="wrap">
+      <Backup tracks={data.tracks} />
+    </div>
   </div>
 </Base>
 
@@ -180,9 +185,26 @@ const data = {
   const main = find<HTMLAnchorElement>('.main-link');
   const second = find<HTMLAnchorElement>('.second-link');
 
+  /** ראש הדף של משתמש חדש, כמו שנכתב ב-HTML. */
+  const start = {
+    heading: find('h1').textContent,
+    text: find('.text').textContent,
+    main: { label: main.textContent, href: main.getAttribute('href')! },
+    second: { label: second.textContent, href: second.getAttribute('href')! },
+  };
+
   function drawHero(current: number | undefined) {
     const chapter = ready.find(({ number }) => number === current);
-    if (!chapter) return;
+    if (!chapter) {
+      find('h1').textContent = start.heading;
+      find('.text').textContent = start.text;
+      find('.bar').hidden = true;
+      main.textContent = start.main.label;
+      main.href = start.main.href;
+      second.textContent = start.second.label;
+      second.href = start.second.href;
+      return;
+    }
     const { heading, text, bar, link } = resume(chapter, loadChapter(chapter.number).progress);
     find('h1').textContent = heading;
     find('.text').textContent = text;
@@ -200,7 +222,7 @@ const data = {
 
   function drawMap(current: number | undefined) {
     const { track = 'all' } = loadTrack();
-    const name = tracks[track];
+    const name = Object.hasOwn(tracks, track) ? tracks[track] : undefined;
     const label = document.querySelector<HTMLElement>('.track')!;
     label.textContent = name ?? '';
     label.hidden = !name;
@@ -305,6 +327,10 @@ const data = {
   // הדף מתעדכן כשלומדים בלשונית אחרת, וכשחוזרים אליו "אחורה".
   window.addEventListener('storage', ({ key }) => key === STORAGE_KEY && draw());
   window.addEventListener('pageshow', ({ persisted }) => persisted && draw());
+  document.addEventListener('progress-replaced', () => {
+    session = { day: '', answered: 0, knew: 0 };
+    draw();
+  });
   // לשונית שנשארה פתוחה מאתמול מציגה את השאלות של היום.
   document.addEventListener('visibilitychange', () => !document.hidden && draw());
 </script>

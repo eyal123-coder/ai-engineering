@@ -162,6 +162,7 @@ for (const kind of ['חסום', 'פגום'] as const) {
     await checkNewUser(page);
     await expect(page.locator('.unsaved')).toContainText('השמירה בדפדפן לא זמינה');
     await expect(page.locator('.review')).toBeHidden();
+    await expect(page.locator('.backup')).toBeVisible({ visible: kind === 'פגום' });
     if (kind === 'פגום') {
       expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe('{broken');
     }
@@ -208,6 +209,7 @@ test.describe('בלי JavaScript', () => {
     await page.goto('./');
     await checkNewUser(page);
     await expect(page.locator('#map')).toHaveText('63 פרקים');
+    await expect(page.locator('.backup')).toBeHidden();
     await expect(page.locator('.review')).toBeHidden();
   });
 });
