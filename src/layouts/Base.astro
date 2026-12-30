@@ -38,13 +38,16 @@ const siteName = 'הנדסת בינה מלאכותית';
   <body>
     <a class="skip" href="#content">דילוג לתוכן</a>
     <header class:list={{ 'on-mark': markHeader }}>
-      <div class="wrap">
-        <a class="home" href={url('/')}>{siteName}</a>
-        <slot name="header" />
-        <nav aria-label="ראשי">
-          <a href={url('/toc/')}>תוכן העניינים</a>
-        </nav>
-      </div>
+      {/* דף התרגול מחליף את כל הראש. בשאר הדפים מוצג התוכן שכאן. */}
+      <slot name="bar">
+        <div class="wrap">
+          <a class="home" href={url('/')}>{siteName}</a>
+          <slot name="header" />
+          <nav aria-label="ראשי">
+            <a href={url('/toc/')}>תוכן העניינים</a>
+          </nav>
+        </div>
+      </slot>
     </header>
     <main id="content" tabindex="-1">
       <slot />

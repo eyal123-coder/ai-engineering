@@ -60,6 +60,8 @@ test.describe('Python אמיתי', () => {
       await expect(status(root)).toHaveText('כל 5 הבדיקות עברו.');
       await expect(root.locator('.results .passed')).toHaveText(Array(5).fill('עבר'));
     }
+    const { passed } = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+    expect(passed).toEqual(['31-fuse', '31-debug', '31-ndcg']);
 
     const root = box(page, 'task-ndcg');
     await root.locator('textarea').fill('def ndcg_at_k(results, relevance, k)\n    pass');

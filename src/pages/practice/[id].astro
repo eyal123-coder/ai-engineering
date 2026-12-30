@@ -1,0 +1,198 @@
+---
+import { render } from 'astro:content';
+import CodeEditor from '../../components/CodeEditor.astro';
+import Timer from '../../components/Timer.astro';
+import Base from '../../layouts/Base.astro';
+import { getTasks, type PracticeTask } from '../../lib/tasks';
+
+export async function getStaticPaths() {
+  return (await getTasks()).map((task) => ({ params: { id: task.id }, props: { task } }));
+}
+
+interface Props {
+  task: PracticeTask;
+}
+
+const { entry, code, count, draft, chapterHref } = Astro.props.task;
+const { chapter, order, title, minutes, context, hints } = entry.data;
+const { Content } = await render(entry);
+---
+
+<Base
+  title={`תרגול: ${title}`}
+  description={`משימת קוד מפרק ${chapter}: ${title}. עורך ובדיקות Python בדפדפן, עם שעון ורמזים.`}
+  noindex={draft}
+>
+  <div slot="bar" class="bar">
+    <a href={chapterHref}>חזרה ללימוד</a>
+    <span class="place">פרק {chapter}, משימה {order} מתוך {count}</span>
+    <Timer minutes={minutes} over="הזמן נגמר. הריצו את הבדיקות ובדקו מה עוד חסר." small />
+  </div>
+
+  <div class="practice-page">
+    <div class="instructions">
+      <h1>{title}</h1>
+      <p class="context"><b>איפה פוגשים את זה:</b> {context}</p>
+      <Content />
+      <section class="hints" aria-labelledby="hints">
+        <h2 id="hints">רמזים</h2>
+        <div class="live">
+          <div aria-live="polite">
+            {hints.map((hint, i) => <p class="hint" tabindex="-1" hidden><b>רמז {i + 1}:</b> <Fragment set:html={hint} /></p>)}
+          </div>
+          <button type="button" class="button">הצגת רמז ראשון</button>
+        </div>
+        <noscript>
+          {hints.map((hint, i) => <details><summary>רמז {i + 1}</summary><p set:html={hint} /></details>)}
+        </noscript>
+      </section>
+    </div>
+    <section class="code" aria-label="קוד ובדיקות">
+      <CodeEditor title={title} task={code} practice />
+    </section>
+  </div>
+</Base>
+
+<script>
+  const hints = [...document.querySelectorAll<HTMLElement>('.hint')];
+  const button = document.querySelector<HTMLButtonElement>('.hints button')!;
+
+  button.addEventListener('click', () => {
+    const [next, ...more] = hints.filter(({ hidden }) => hidden);
+    next!.hidden = false;
+    button.textContent = 'עוד רמז';
+    if (more.length) return;
+    // הכפתור נעלם אחרי הרמז האחרון, ולכן הפוקוס עובר לרמז.
+    button.hidden = true;
+    next!.focus();
+  });
+</script>
+
+<style>
+  :global(body:has(.practice-page)) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  :global(main:has(.practice-page)) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: 10px var(--space-4);
+  }
+
+  .bar > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+  }
+
+  .place {
+    flex: 1 1 200px;
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  .practice-page {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .instructions {
+    flex: 1 1 380px;
+    min-width: 0;
+    padding: 30px 28px var(--space-5);
+    font-size: 17px;
+    line-height: 1.6;
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  .context {
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  .instructions :global(:is(ol, ul)) {
+    margin: 0 0 16px;
+    padding-inline-start: var(--space-4);
+  }
+
+  .instructions :global(li) {
+    padding-block: 3px;
+  }
+
+  .hints {
+    margin-block-start: 20px;
+    padding-block-start: var(--space-3);
+    border-block-start: 2px solid var(--ink);
+  }
+
+  h2 {
+    margin-block-end: 6px;
+    font: 700 18px/1.6 var(--font-text);
+  }
+
+  .hint {
+    margin-block-end: 10px;
+  }
+
+  .hint:focus {
+    outline: none;
+  }
+
+  .hints .button {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .hints .button[hidden] {
+    display: none;
+  }
+
+  .hints summary {
+    padding-block: 9px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .code {
+    flex: 2 1 480px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-inline-start: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  @media (max-width: 560px) {
+    .instructions {
+      flex-basis: 100%;
+      padding-inline: var(--space-4);
+    }
+
+    .code {
+      flex-basis: 100%;
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--line);
+    }
+  }
+
+  @media (scripting: none) {
+    .live {
+      display: none;
+    }
+  }
+</style>

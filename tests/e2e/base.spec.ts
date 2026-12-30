@@ -67,7 +67,7 @@ test('הגופנים נטענים מהאתר עצמו', async ({ page, baseURL }
 });
 
 test('כל קישור פנימי כולל base ומוביל לדף קיים', async ({ page, request }) => {
-  for (const path of ['./', './404.html', './toc/', './chapters/31-hybrid-search/']) {
+  for (const path of ['./', './404.html', './toc/', './chapters/31-hybrid-search/', './practice/31-fuse/']) {
     await page.goto(path);
     const links = await page
       .locator('a[href]')

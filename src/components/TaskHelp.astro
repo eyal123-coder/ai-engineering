@@ -1,0 +1,59 @@
+---
+// ההסבר על העורך, והבדיקות של המשימה. ה-id של ההסבר מקושר לעורך.
+import type { Task } from '../data/tasks-31';
+import Reveal from './Reveal.astro';
+
+interface Props {
+  task: Task;
+}
+
+const { task } = Astro.props;
+---
+
+<p class="help live" id={`${task.id}-help`}>
+  <span class="saving">הקוד נשמר בדפדפן הזה בלבד.</span> <bdi>Tab</bdi> מוסיף הזחה. כדי לצאת מהעורך במקלדת: <bdi>Esc</bdi> ואז <bdi>Tab</bdi>.
+</p>
+<p class="help static">
+  הרצה בדף צריכה JavaScript. אפשר להעתיק את הקוד ואת הבדיקות ולהריץ במחשב.
+</p>
+
+<Reveal title={`הבדיקות (${task.tests.length})`}>
+  <ol class="tests" role="list">
+    {
+      task.tests.map(({ name, call, expected }) => (
+        <li>
+          {name}
+          <pre dir="ltr" tabindex="0" aria-label={`הבדיקה: ${name}`} set:text={`${call}\n== ${expected}`} />
+        </li>
+      ))
+    }
+  </ol>
+</Reveal>
+
+<style>
+  .help {
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  .tests {
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+    font-size: 16px;
+  }
+
+  .static {
+    display: none;
+  }
+
+  @media (scripting: none) {
+    .live {
+      display: none;
+    }
+
+    .static {
+      display: block;
+    }
+  }
+</style>

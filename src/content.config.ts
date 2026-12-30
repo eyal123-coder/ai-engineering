@@ -35,4 +35,19 @@ const chapters = defineCollection({
     }),
 });
 
-export const collections = { chapters };
+/** ההוראות של משימות הקוד. שם הקובץ זהה ל-id של המשימה ב-src/data. */
+const tasks = defineCollection({
+  loader: glob({ pattern: '*.mdx', base: './src/content/tasks' }),
+  schema: z.strictObject({
+    chapter: z.number().int(),
+    order: z.number().int().positive(),
+    title: z.string(),
+    minutes: z.number().int().positive(),
+    /** איפה פוגשים את המשימה בעבודה או בראיון. משפט אחד. */
+    context: z.string(),
+    /** מהכללי לממוקד, בלי פתרון. מותר HTML, למשל <bdi>. */
+    hints: z.array(z.string()).min(1),
+  }),
+});
+
+export const collections = { chapters, tasks };

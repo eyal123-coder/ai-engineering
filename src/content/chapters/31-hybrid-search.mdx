@@ -28,7 +28,6 @@ import RrfSliders from '../../components/RrfSliders.astro';
 import Rubric from '../../components/Rubric.astro';
 import Step from '../../components/Step.astro';
 import Timer from '../../components/Timer.astro';
-import { debug, fuse, ndcg } from '../../data/tasks-31';
 
 <Step id="why" title="כל חיפוש עיוור למשהו אחר">
 
@@ -231,21 +230,7 @@ k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <
 
 </Question>
 
-<CodeTask
-  anchor="task-fuse"
-  title="משימה 1: שילוב ציונים עם α"
-  minutes={15}
-  context="יש לכם סט בדיקה, ורוצים להשוות את RRF לשילוב ציונים עם משקל. בראיון זו שאלת קוד קצרה, שבה בודקים איך טיפלתם במקרי הקצה."
-  task={fuse}
->
-
-כתבו בלי עזרה מ־AI, כמו בסבב קוד. נתונים שני מילונים של מסמך וציון. נרמלו כל מילון ל־0 עד 1 עם Min-Max: הציון הנמוך הופך ל־0, הגבוה ל־1, והשאר ביניהם באותו יחס. החזירו רשימת מסמכים, מהציון הגבוה לנמוך, לפי <bdi dir="ltr">alpha · dense + (1 − alpha) · bm25</bdi>.
-
-- מסמך שחסר באחד המילונים מקבל בו 0.
-- אם כל הציונים במילון שווים, כולם מקבלים 1.
-- בשוויון ממיינים לפי שם המסמך.
-
-</CodeTask>
+<CodeTask id="31-fuse" />
 
 </Step>
 
@@ -416,38 +401,9 @@ def evaluate(search, dataset, k=3):
 
 </Question>
 
-<CodeTask
-  anchor="task-debug"
-  title="משימה 2: לתקן קוד שעוזר AI כתב"
-  minutes={15}
-  context="Code Review לקוד שנראה תקין ורץ בלי שגיאה, אבל המשתמשים מתלוננים על התוצאות."
-  task={debug}
->
+<CodeTask id="31-debug" />
 
-הפונקציה מקבלת שתי רשימות תוצאות ואת המסמכים שמותר למשתמש לראות. היא צריכה:
-
-1. לסנן מסמכים אסורים.
-2. לחשב RRF לפי המקום ברשימות המסוננות.
-3. להחזיר עד <bdi>top_k</bdi> מסמכים, מהטוב לחלש. בשוויון נשאר ראשון המסמך שנמצא קודם.
-
-<mark>יש בקוד ארבעה באגים</mark>. לפני שאתם מתקנים, אמרו בקול מה כל באג היה גורם למשתמש.
-
-</CodeTask>
-
-<CodeTask
-  anchor="task-ndcg"
-  title="משימה 3: NDCG@k מאפס"
-  minutes={15}
-  context="בוחרים בין שתי גרסאות חיפוש, ובסט הבדיקה יש גם תשובות חלקיות. מי שמימש את המדד יודע להסביר למה המספר זז."
-  task={ndcg}
->
-
-MRR מסתכל רק על המסמך הנכון הראשון. NDCG מתאים כשיש דרגות רלוונטיות. חשבו <bdi dir="ltr">DCG = Σ rel / log2(rank + 1)</bdi> על k התוצאות הראשונות, וחלקו ב־DCG של הסדר הטוב ביותר האפשרי.
-
-- מסמך שלא מופיע ב־<bdi>relevance</bdi> שווה 0.
-- אם אין אף מסמך רלוונטי, החזירו 0.
-
-</CodeTask>
+<CodeTask id="31-ndcg" />
 
 </Step>
 
@@ -461,7 +417,7 @@ MRR מסתכל רק על המסמך הנכון הראשון. NDCG מתאים כ�
 
 הפעילו את השעון, דברו בקול וציירו על דף. אפשר גם להקליט את עצמכם.
 
-<Timer minutes={35} />
+<Timer minutes={35} over="הזמן נגמר. סכמו במשפט אחד ופתחו את המחוון." />
 
 <Rubric
   id="31-design"

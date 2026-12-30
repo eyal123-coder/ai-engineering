@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   loadChapter,
   loadCode,
+  loadPassed,
   loadRubric,
   loadTrack,
   saveChapter,
   saveCode,
+  savePassed,
   saveRubric,
   saveTrack,
   STORAGE_KEY,
@@ -138,5 +140,25 @@ describe('שמירת ההתקדמות', () => {
       expect(saveTrack('core', source)).toBe(false);
     }
     expect(raw()).toBe('garbage');
+  });
+});
+
+describe('משימות שעברו', () => {
+  it('נשמרות פעם אחת, ונשארות גם כשהקוד נמחק', () => {
+    const { store, raw } = memory('{"version":1,"code":{"a":"x"}}');
+    expect(loadPassed(store)).toEqual({ ok: true, passed: [] });
+    expect(savePassed('a', store)).toBe(true);
+    savePassed('b', store);
+    savePassed('a', store);
+    saveCode('a', undefined, store);
+    expect(loadPassed(store).passed).toEqual(['a', 'b']);
+    expect(JSON.parse(raw()!)).toEqual({ version: 1, code: {}, passed: ['a', 'b'] });
+  });
+
+  it('נתון פגום לא נדרס', () => {
+    const { store, raw } = memory('{"version":1,"code":{},"passed":5}');
+    expect(loadPassed(store)).toEqual({ ok: false, passed: [] });
+    expect(savePassed('a', store)).toBe(false);
+    expect(JSON.parse(raw()!).passed).toBe(5);
   });
 });

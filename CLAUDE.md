@@ -34,7 +34,7 @@
 - [x] שלב 3ב: המעבדה, המחוונים מ-Main, משימות הקוד עם Pyodide וסימולציית System Design. פרק 31 ב-`ready`, עם קישור בתוכן העניינים
 - [ ] שלב 4: מצב תרגול, מצב ראיון, שמירת התקדמות ודף בית אישי
   - [x] 1: שמירת התקדמות בפרק, "סיימתי את הפרק" ושמירת התפקיד
-  - [ ] 2: מצב תרגול
+  - [x] 2: מצב תרגול: דף לכל משימת קוד, עם שעון, רמזים וקוד משותף עם הפרק
   - [ ] 3: מצב ראיון
   - [ ] 4: דף הבית, מפת הפרקים ו"מה נשאר לתרגל"
   - [ ] 5: חזרה מרווחת
@@ -73,8 +73,10 @@ npm run test:e2e   # Playwright
 reference/                דוגמאות העיצוב והתוכן. לקריאה בלבד, לא חלק מהאתר
 src/content.config.ts     הסכמה של הפרקים
 src/content/chapters/     קובץ MDX לכל פרק, למשל 31-hybrid-search.mdx
+src/content/tasks/        קובץ MDX לכל משימת קוד: הוראות ורמזים. השם זהה ל-id ב-tasks-31.ts
+src/pages/practice/       דף תרגול לכל משימת קוד
 src/data/curriculum.json  חלקים, פרקים, ליבה ומסלולים. מקור האמת היחיד
-src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, Rubric, Timer
+src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, CodeEditor, TaskHelp, Rubric, Timer
 src/data/lab-31.ts        נתוני המעבדה של פרק 31. ב-tasks-31.ts: קוד ההתחלה והבדיקות של המשימות
 src/layouts/              Base.astro, Chapter.astro
 src/styles/tokens.css     צבעים, גופנים ומרווחים

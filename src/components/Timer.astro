@@ -2,12 +2,16 @@
 // שעון עצר לסימולציה. לא נשמר: רענון מחזיר אותו להתחלה.
 interface Props {
   minutes: number;
+  /** מה עושים כשהזמן נגמר. */
+  over: string;
+  /** שעון קטן, לראש דף התרגול. */
+  small?: boolean;
 }
 
-const { minutes } = Astro.props;
+const { minutes, over, small = false } = Astro.props;
 ---
 
-<div class="timer" data-minutes={minutes}>
+<div class:list={['timer', { small }]} data-minutes={minutes} data-over={over}>
   <span class="clock" role="timer" aria-label="הזמן שנשאר" dir="ltr">{String(minutes).padStart(2, '0')}:00</span>
   <button type="button" class="button toggle">הפעלת השעון</button>
   <button type="button" class="button zero">איפוס</button>
@@ -29,7 +33,7 @@ const { minutes } = Astro.props;
       const seconds = Math.ceil(left / 1000);
       const two = (value: number) => String(value).padStart(2, '0');
       clock.textContent = `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`;
-      over.textContent = left ? '' : 'הזמן נגמר. סכמו במשפט אחד ופתחו את המחוון.';
+      over.textContent = left ? '' : root.dataset.over!;
       toggle.textContent = ticking
         ? 'עצירת השעון'
         : left === full
@@ -85,6 +89,19 @@ const { minutes } = Astro.props;
     min-width: 2.9em;
     font: 400 40px/1 var(--font-title);
     text-align: right;
+  }
+
+  .small {
+    margin-block: 0;
+  }
+
+  .small .clock {
+    font-size: 28px;
+  }
+
+  .small .button {
+    min-height: 44px;
+    font-size: 16px;
   }
 
   @media (max-width: 560px) {
