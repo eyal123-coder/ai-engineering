@@ -18,6 +18,7 @@ steps:
   - { id: interview, name: "ראיון ומשימת בית" }
 ---
 
+import CodeTask from '../../components/CodeTask.astro';
 import Deep from '../../components/Deep.astro';
 import Lab from '../../components/Lab.astro';
 import Meta from '../../components/Meta.astro';
@@ -25,13 +26,13 @@ import Question from '../../components/Question.astro';
 import Reveal from '../../components/Reveal.astro';
 import RrfSliders from '../../components/RrfSliders.astro';
 import Step from '../../components/Step.astro';
+import { debug, fuse, ndcg } from '../../data/tasks-31';
 
 <Step id="why" title="כל חיפוש עיוור למשהו אחר">
 
 <Reveal title="בדיקה עצמית: אפשר לדלג?">
 
-{/* 3ב: להפנות לתרגול הקוד במקום לצעד 7. */}
-אם עניתם על שלוש השאלות בלי לפתוח את התשובות, עברו ישר ל[ראיון ולמשימת הבית](#interview).
+אם עניתם על שלוש השאלות בלי לפתוח את התשובות, עברו ישר למשימות הקוד: [שילוב ציונים](#task-fuse), [תיקון קוד](#task-debug) ו[מימוש NDCG](#task-ndcg).
 
 <Reveal title="למה לא מחברים ציון BM25 עם Cosine Similarity?">
 
@@ -226,6 +227,22 @@ k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <
 
 </Question>
 
+<CodeTask
+  anchor="task-fuse"
+  title="משימה 1: שילוב ציונים עם α"
+  minutes={15}
+  context="יש לכם סט בדיקה, ורוצים להשוות את RRF לשילוב ציונים עם משקל. בראיון זו שאלת קוד קצרה, שבה בודקים איך טיפלתם במקרי הקצה."
+  task={fuse}
+>
+
+כתבו בלי עזרה מ־AI, כמו בסבב קוד. נתונים שני מילונים של מסמך וציון. נרמלו כל מילון ל־0 עד 1 עם Min-Max: הציון הנמוך הופך ל־0, הגבוה ל־1, והשאר ביניהם באותו יחס. החזירו רשימת מסמכים, מהציון הגבוה לנמוך, לפי <bdi dir="ltr">alpha · dense + (1 − alpha) · bm25</bdi>.
+
+- מסמך שחסר באחד המילונים מקבל בו 0.
+- אם כל הציונים במילון שווים, כולם מקבלים 1.
+- בשוויון ממיינים לפי שם המסמך.
+
+</CodeTask>
+
 </Step>
 
 <Step id="rerank" title="Reranking: שופט יקר לרשימה קצרה">
@@ -394,6 +411,39 @@ def evaluate(search, dataset, k=3):
 דוגמה: <bdi>Recall@50</bdi> אחרי המיזוג הוא 0.95, ו־<bdi>Recall@5</bdi> אחרי ה־Reranker הוא 0.60. איפה מתחילים לבדוק?
 
 </Question>
+
+<CodeTask
+  anchor="task-debug"
+  title="משימה 2: לתקן קוד שעוזר AI כתב"
+  minutes={15}
+  context="Code Review לקוד שנראה תקין ורץ בלי שגיאה, אבל המשתמשים מתלוננים על התוצאות."
+  task={debug}
+>
+
+הפונקציה מקבלת שתי רשימות תוצאות ואת המסמכים שמותר למשתמש לראות. היא צריכה:
+
+1. לסנן מסמכים אסורים.
+2. לחשב RRF לפי המקום ברשימות המסוננות.
+3. להחזיר עד <bdi>top_k</bdi> מסמכים, מהטוב לחלש. בשוויון נשאר ראשון המסמך שנמצא קודם.
+
+<mark>יש בקוד ארבעה באגים</mark>. לפני שאתם מתקנים, אמרו בקול מה כל באג היה גורם למשתמש.
+
+</CodeTask>
+
+<CodeTask
+  anchor="task-ndcg"
+  title="משימה 3: NDCG@k מאפס"
+  minutes={15}
+  context="בוחרים בין שתי גרסאות חיפוש, ובסט הבדיקה יש גם תשובות חלקיות. מי שמימש את המדד יודע להסביר למה המספר זז."
+  task={ndcg}
+>
+
+MRR מסתכל רק על המסמך הנכון הראשון. NDCG מתאים כשיש דרגות רלוונטיות. חשבו <bdi dir="ltr">DCG = Σ rel / log2(rank + 1)</bdi> על k התוצאות הראשונות, וחלקו ב־DCG של הסדר הטוב ביותר האפשרי.
+
+- מסמך שלא מופיע ב־<bdi>relevance</bdi> שווה 0.
+- אם אין אף מסמך רלוונטי, החזירו 0.
+
+</CodeTask>
 
 </Step>
 

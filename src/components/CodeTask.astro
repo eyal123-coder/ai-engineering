@@ -1,0 +1,377 @@
+---
+import type { Task } from '../data/tasks-31';
+import Reveal from './Reveal.astro';
+
+interface Props {
+  /** המזהה לקישור בתוך הדף, למשל task-fuse. */
+  anchor: string;
+  title: string;
+  minutes: number;
+  /** איפה פוגשים את המשימה בעבודה או בראיון. משפט אחד. */
+  context: string;
+  task: Task;
+}
+
+const { anchor, title, minutes, context, task } = Astro.props;
+const rows = task.starter.split('\n').length + 4;
+---
+
+<section class="task" aria-labelledby={anchor} data-task={task.id} data-tests={JSON.stringify(task.tests)}>
+  <h3 id={anchor} tabindex="-1">{title} ({minutes} דקות)</h3>
+  <p class="context"><b>איפה פוגשים את זה:</b> {context}</p>
+  <slot />
+
+  <textarea
+    dir="ltr"
+    rows={rows}
+    wrap="off"
+    spellcheck="false"
+    autocapitalize="off"
+    autocomplete="off"
+    aria-label={`קוד: ${title}`}
+    aria-describedby={`${anchor}-help`}
+    set:text={task.starter}
+  />
+  <p class="help live" id={`${anchor}-help`}>
+    <span class="saving">הקוד נשמר בדפדפן הזה בלבד.</span> <bdi>Tab</bdi> מוסיף הזחה. כדי לצאת מהעורך במקלדת: <bdi>Esc</bdi> ואז <bdi>Tab</bdi>.
+  </p>
+  <p class="help static">
+    הרצה בדף צריכה JavaScript. אפשר להעתיק את הקוד ואת הבדיקות ולהריץ במחשב.
+  </p>
+
+  <Reveal title={`הבדיקות (${task.tests.length})`}>
+    <ol class="tests" role="list">
+      {
+        task.tests.map(({ name, call, expected }) => (
+          <li>
+            {name}
+            <pre dir="ltr" tabindex="0" aria-label={`הבדיקה: ${name}`} set:text={`${call}\n== ${expected}`} />
+          </li>
+        ))
+      }
+    </ol>
+  </Reveal>
+
+  <div class="actions live">
+    <button type="button" class="button button-primary run">הרצת הבדיקות</button>
+    <button type="button" class="button reset">להתחיל מחדש</button>
+  </div>
+  <div class="confirm" role="group" aria-label="אישור מחיקה" hidden>
+    <p>למחוק את הקוד שכתבתם ולחזור לקוד ההתחלתי? אי אפשר לבטל את המחיקה.</p>
+    <button type="button" class="button cancel">ביטול</button>
+    <button type="button" class="button delete">כן, למחוק</button>
+  </div>
+  <p class="status" aria-live="polite"></p>
+  <div class="results"></div>
+</section>
+
+<script>
+  import { localScript, runPython, type Outcome, type PythonTest, type TestResult } from '../lib/python';
+  import { loadCode, saveCode } from '../lib/storage';
+
+  const tasks = [...document.querySelectorAll<HTMLElement>('.task')];
+  const runButtons = tasks.map((task) => task.querySelector<HTMLButtonElement>('.run')!);
+  let running = false;
+
+  function element(tag: string, className: string, text: string): HTMLElement {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    return el;
+  }
+
+  function codeBlock(text: string, label: string): HTMLElement {
+    const pre = element('pre', '', text);
+    pre.dir = 'ltr';
+    pre.tabIndex = 0;
+    pre.setAttribute('aria-label', label);
+    return pre;
+  }
+
+  /** execCommand ולא setRangeText, כדי שביטול פעולה (Ctrl+Z) ימשיך לעבוד. */
+  function insert(editor: HTMLTextAreaElement, text: string) {
+    const { execCommand } = document as { execCommand(command: string, ui: boolean, value: string): boolean };
+    if (!execCommand.call(document, 'insertText', false, text)) {
+      editor.setRangeText(text, editor.selectionStart, editor.selectionEnd, 'end');
+      editor.dispatchEvent(new Event('input'));
+    }
+  }
+
+  function resultItem({ name, passed, call, expected, got }: TestResult): HTMLElement {
+    const item = document.createElement('li');
+    item.append(element('b', passed ? 'passed' : 'failed', passed ? 'עבר' : 'נכשל'), element('span', '', name));
+    if (!passed) item.append(codeBlock(`${call}\nexpected: ${expected}\ngot:      ${got}`, `הפרטים: ${name}`));
+    return item;
+  }
+
+  function copyButton(text: string): HTMLElement {
+    const button = element('button', 'button', 'העתקת הקוד והבדיקות') as HTMLButtonElement;
+    button.type = 'button';
+    button.setAttribute('aria-live', 'polite');
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = 'הועתק';
+      } catch {
+        button.textContent = 'ההעתקה נחסמה';
+      }
+    });
+    return button;
+  }
+
+  /** המשפט שמתאר את התוצאה, והפרטים שמתחתיו. */
+  function describe(outcome: Outcome, code: string, tests: PythonTest[]): [string, HTMLElement[]] {
+    switch (outcome.kind) {
+      case 'load-failed':
+        return [
+          'Python לא נטען בדפדפן. נסו שוב, או העתיקו את הקוד עם הבדיקות והריצו במחשב.',
+          [copyButton(localScript(code, tests))],
+        ];
+      case 'timeout':
+        return ['הקוד רץ יותר מ־8 שניות ונעצר. בדקו אם יש לולאה שלא מסתיימת.', []];
+      case 'crashed':
+        return ['Python קרס בזמן ההרצה. בדקו אם יש רקורסיה בלי תנאי עצירה, ונסו שוב.', []];
+      case 'error':
+        return ['הקוד לא נטען, ולכן הבדיקות לא רצו:', [codeBlock(outcome.message, 'הודעת השגיאה')]];
+      case 'done': {
+        const { results } = outcome;
+        const passed = results.filter((result) => result.passed).length;
+        const list = element('ul', '', '');
+        list.setAttribute('role', 'list');
+        list.append(...results.map(resultItem));
+        return [
+          passed === results.length ? `כל ${passed} הבדיקות עברו.` : `עברו ${passed} מתוך ${results.length}.`,
+          [list],
+        ];
+      }
+    }
+  }
+
+  tasks.forEach((root, index) => {
+    const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+    const id = root.dataset.task!;
+    const tests: PythonTest[] = JSON.parse(root.dataset.tests!);
+    const editor = find<HTMLTextAreaElement>('textarea');
+    const starter = editor.defaultValue;
+    const status = find('.status');
+    const results = find('.results');
+    const confirm = find('.confirm');
+    const reset = find('.reset');
+
+    const showSaving = (ok: boolean) => {
+      find('.saving').textContent = ok
+        ? 'הקוד נשמר בדפדפן הזה בלבד.'
+        : 'השמירה בדפדפן לא זמינה, ולכן הקוד יימחק כשתסגרו את הדף.';
+    };
+
+    const saved = loadCode(id);
+    if (saved.code !== undefined) editor.value = saved.code;
+    showSaving(saved.ok);
+
+    editor.addEventListener('input', () => showSaving(saveCode(id, editor.value)));
+
+    let leaving = false;
+    editor.addEventListener('keydown', (event) => {
+      const { key, shiftKey, ctrlKey, metaKey, altKey, isComposing } = event;
+      if (key === 'Escape') {
+        leaving = true;
+        return;
+      }
+      if (key === 'Shift') return;
+      const plain = !shiftKey && !ctrlKey && !metaKey && !altKey && !isComposing;
+      if (key === 'Tab' && plain && !leaving) {
+        event.preventDefault();
+        insert(editor, '    ');
+      } else if (key === 'Enter' && plain) {
+        // שורה חדשה שומרת על ההזחה, ומוסיפה רמה אחרי נקודתיים.
+        event.preventDefault();
+        const line = editor.value.slice(0, editor.selectionStart).split('\n').at(-1)!;
+        insert(editor, `\n${line.match(/^ */)![0]}${line.trimEnd().endsWith(':') ? '    ' : ''}`);
+      }
+      leaving = false;
+    });
+
+    function restart() {
+      editor.value = starter;
+      showSaving(saveCode(id, undefined));
+      status.textContent = '';
+      results.replaceChildren();
+    }
+
+    function closeConfirm() {
+      confirm.hidden = true;
+      reset.focus();
+    }
+
+    reset.addEventListener('click', () => {
+      if (editor.value === starter) return restart();
+      confirm.hidden = false;
+      find('.cancel').focus();
+    });
+    find('.cancel').addEventListener('click', closeConfirm);
+    find('.delete').addEventListener('click', () => {
+      restart();
+      closeConfirm();
+    });
+
+    runButtons[index]!.addEventListener('click', async () => {
+      if (running) return;
+      running = true;
+      // aria-disabled ולא disabled, כדי שהפוקוס יישאר על הכפתור.
+      for (const button of runButtons) button.setAttribute('aria-disabled', 'true');
+      results.replaceChildren();
+      const code = editor.value;
+      const outcome = await runPython(code, tests, (state) => {
+        status.textContent =
+          state === 'loading' ? 'טוען Python. ההרצה הראשונה יכולה לקחת חצי דקה ואפילו יותר.' : 'מריץ את הבדיקות…';
+      });
+      const [message, details] = describe(outcome, code, tests);
+      status.textContent = message;
+      results.replaceChildren(...details);
+      if ('output' in outcome && outcome.output) {
+        results.append(element('p', 'printed', 'הפלט של print:'), codeBlock(outcome.output, 'הפלט של print'));
+      }
+      for (const button of runButtons) button.removeAttribute('aria-disabled');
+      running = false;
+    });
+  });
+</script>
+
+<style>
+  .task {
+    margin-block: var(--space-5) 0;
+    padding-block-start: 16px;
+    border-block-start: 2px solid var(--ink);
+  }
+
+  .task h3 {
+    margin: 0 0 var(--space-2);
+    scroll-margin-block-start: var(--space-4);
+  }
+
+  h3:focus {
+    outline: none;
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    margin-block: var(--space-3) var(--space-2);
+    padding: var(--space-3);
+    border: 1.5px solid var(--ink);
+    border-radius: 0;
+    background: var(--panel);
+    color: var(--ink);
+    font: 16px/1.6 var(--font-code);
+    tab-size: 4;
+    resize: vertical;
+  }
+
+  .help {
+    color: var(--soft);
+    font-size: 16px;
+  }
+
+  .tests {
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+    font-size: 16px;
+  }
+
+  .task :global(pre) {
+    margin-block: var(--space-1) var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .actions,
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .button[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  .confirm {
+    margin-block-start: var(--space-3);
+    padding: var(--space-3);
+    border: 2px solid var(--red);
+  }
+
+  .confirm[hidden] {
+    display: none;
+  }
+
+  .confirm p {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+
+  .status {
+    margin: var(--space-3) 0 var(--space-1);
+    font-weight: 700;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .results :global(ul) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 16px;
+  }
+
+  .results :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--line);
+  }
+
+  .results :global(li b) {
+    flex: 0 0 52px;
+  }
+
+  .results :global(li pre) {
+    flex: 1 0 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .results :global(.passed) {
+    color: var(--blue);
+  }
+
+  .results :global(.failed) {
+    color: var(--red);
+  }
+
+  .results :global(.printed) {
+    margin: var(--space-3) 0 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .static {
+    display: none;
+  }
+
+  @media (scripting: none) {
+    .live {
+      display: none;
+    }
+
+    .static {
+      display: block;
+    }
+  }
+</style>
