@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  installEarly,
   loadChapter,
   loadCode,
   loadCurrent,
@@ -14,9 +15,9 @@ import {
   savePassed,
   saveReview,
   saveRubric,
-  saveStepEarly,
   saveTrack,
   STORAGE_KEY,
+  takeOver,
 } from '../../src/lib/storage';
 
 function memory(initial?: string) {
@@ -241,42 +242,113 @@ describe('חזרות', () => {
   });
 });
 
-describe('שמירת צעד לפני שהסקריפט הראשי נטען', () => {
+describe('שמירה מוקדמת, לפני שהסקריפט של הרכיב נטען', () => {
   afterEach(() => vi.unstubAllGlobals());
-  // כמו בדף: הפונקציה עוברת כטקסט, ולכן כל תלות במשהו מחוצה לה תיכשל כאן.
-  const early: typeof saveStepEarly = new Function(`return (${saveStepEarly})`)();
-  const withDone = (done: string[], id: string) => [...new Set([...done, id])];
 
-  it.each([
+  /** מריץ מתוך טקסט, כמו בדף. שימוש במשהו שמוגדר מחוץ לפונקציה ייכשל כאן. */
+  function install(store: () => object) {
+    const window = {} as Window;
+    vi.stubGlobal('window', window);
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: store });
+    new Function(`(${installEarly})('${STORAGE_KEY}')`)();
+    return window.early;
+  }
+
+  /** רכיב מינימלי: השדות שהמנגנון קורא, ואירוע אחד. */
+  function component(dataset: Record<string, string>, fields: { value: string; checked?: boolean }[]) {
+    let listener = (_event: object) => {};
+    const root = {
+      dataset,
+      querySelector: () => fields[0],
+      querySelectorAll: () => fields,
+      addEventListener: (_type: string, added: typeof listener) => (listener = added),
+    };
+    return { root: root as unknown as HTMLElement, fire: (matches = true) => listener({ target: { matches: () => matches } }) };
+  }
+
+  const states = [
     undefined,
-    '{"version":1,"code":{"a":"x"},"track":"core"}',
+    '{"version":1,"code":{"t":"old","b":"y"},"track":"core","rubric":{"r":["a"],"q":["z"]},"current":25}',
     '{"version":1,"code":{},"chapters":{"31":{"done":["a"],"step":"a","finished":"2026-12-30"},"25":{"done":[]}},"current":25}',
     '{broken',
     '[]',
     '{"version":2,"code":{}}',
     '{"version":1}',
-    '{"version":1,"code":{},"chapters":[]}',
-    '{"version":1,"code":{},"chapters":{"31":{"done":"a"}}}',
-  ])('נותנת בדיוק את אותה תוצאה כמו saveChapter: %s', (initial) => {
+    '{"version":1,"code":{},"chapters":[],"rubric":[]}',
+    '{"version":1,"code":{},"chapters":{"31":{"done":"a"}},"rubric":{"r":5}}',
+  ];
+  const parse = (text?: string) => (text?.startsWith('{broken') ? text : text && JSON.parse(text));
+  const withDone = (done: string[], id: string) => [...new Set([...done, id])];
+
+  it.each(states)('כותבת בדיוק מה שהשמירה הרגילה כותבת: %s', (initial) => {
     const expected = memory(initial);
     const actual = memory(initial);
-    vi.stubGlobal('localStorage', actual.store());
+    const early = install(actual.store);
+
+    const editor = { value: 'start' };
+    const code = component({ task: 't' }, [editor]);
+    early.code(code.root);
+    expect(editor.value).toBe(loadCode('t', expected.store).code ?? 'start');
+    editor.value = 'new';
+    code.fire();
+    expect(!code.root.dataset.unsaved).toBe(saveCode('t', 'new', expected.store));
+
+    const radios = ['core', 'all'].map((value) => ({ value, checked: value === 'all' }));
+    const track = component({}, radios);
+    early.track(track.root);
+    expect(radios[0]!.checked).toBe(loadTrack(expected.store).track === 'core');
+    radios.forEach((radio) => (radio.checked = radio.value === 'all'));
+    track.fire();
+    expect(!track.root.dataset.unsaved).toBe(saveTrack('all', expected.store));
+
+    const boxes = ['a', 'b'].map((value) => ({ value, checked: false }));
+    const rubric = component({ rubric: 'r' }, boxes);
+    early.rubric(rubric.root);
+    expect(boxes.filter(({ checked }) => checked).map(({ value }) => value)).toEqual(
+      loadRubric('r', expected.store).checked,
+    );
+    boxes[1]!.checked = true;
+    rubric.fire();
+    const marked = boxes.filter(({ checked }) => checked).map(({ value }) => value);
+    expect(!rubric.root.dataset.unsaved).toBe(saveRubric('r', marked, expected.store));
+
+    const { root: chapter } = component({ chapter: '31' }, []);
     for (const id of ['a', 'b']) {
-      saveChapter(31, (stored) => ({ ...stored, done: withDone(stored.done, id) }), expected.store);
-      early(STORAGE_KEY, 31, { done: id });
+      const ok = saveChapter(31, (stored) => ({ ...stored, done: withDone(stored.done, id) }), expected.store);
+      early.step(chapter, { done: id });
+      expect(!chapter.dataset.unsaved).toBe(ok);
       saveChapter(31, (stored) => ({ ...stored, step: id }), expected.store);
-      early(STORAGE_KEY, 31, { step: id });
+      early.step(chapter, { step: id });
     }
-    const parse = (text?: string) => (text?.startsWith('{broken') ? text : text && JSON.parse(text));
     expect(parse(actual.raw())).toEqual(parse(expected.raw()));
   });
 
-  it('אחסון חסום לא זורק שגיאה', () => {
-    vi.stubGlobal('localStorage', {
-      getItem() {
-        throw new Error('blocked');
-      },
+  it('מפסיקה לשמור אחרי takeOver, ומתעלמת מלחיצה שלא על השדה עצמו', () => {
+    const { store, raw } = memory();
+    const editor = { value: 'x' };
+    const { root, fire } = component({ task: 't' }, [editor]);
+    install(store).code(root);
+    fire(false);
+    expect(raw()).toBeUndefined();
+    expect(takeOver(root)).toBeUndefined();
+    fire();
+    expect(raw()).toBeUndefined();
+  });
+
+  it('אחסון חסום: לא זורקת, לא משנה את השדה, ומסמנת מה לא נשמר', () => {
+    const early = install(() => {
+      throw new Error('blocked');
     });
-    expect(() => early(STORAGE_KEY, 31, { step: 'a' })).not.toThrow();
+    const editor = { value: 'typed' };
+    const { root, fire } = component({ task: 't' }, [editor]);
+    early.code(root);
+    fire();
+    expect(editor.value).toBe('typed');
+    expect(takeOver(root)).toBe('true');
+    const { root: chapter } = component({ chapter: '31' }, []);
+    early.step(chapter, { done: 'a' });
+    early.step(chapter, { step: 'b' });
+    early.step(chapter, { done: 'b' });
+    expect(takeOver(chapter)).toBe('a b');
   });
 });

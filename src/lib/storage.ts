@@ -226,27 +226,130 @@ export function replaceAll(saved: Saved, store: () => Store = () => localStorage
   }
 }
 
+/** שמירה מוקדמת, עד שהסקריפט של הרכיב נטען מהרשת. */
+export interface Early {
+  track(root: HTMLElement): void;
+  code(root: HTMLElement): void;
+  rubric(root: HTMLElement): void;
+  step(chapter: HTMLElement, change: { step?: string; done?: string }): void;
+}
+
+declare global {
+  interface Window {
+    early: Early;
+  }
+}
+
 /**
- * שומר צעד לפני ש-saveChapter נטען מהרשת, כדי שלחיצה מהירה בחיבור איטי לא תאבד.
- * הפונקציה נכתבת לתוך ה-HTML כטקסט, ולכן היא לא משתמשת בשום דבר שמוגדר מחוצה לה, והמפתח מגיע כפרמטר.
+ * המנגנון היחיד לשמירה מוקדמת, כדי שפעולה מהירה בחיבור איטי לא תאבד.
+ * כל רכיב מציג מיד את מה ששמור, ושומר כל שינוי עד takeOver.
+ * הפונקציה נכתבת ל-HTML כטקסט ב-Base.astro, ולכן היא לא משתמשת בשום דבר שמוגדר מחוצה לה, והמפתח מגיע כפרמטר.
  */
-export function saveStepEarly(STORAGE_KEY: string, number: number, change: { step?: string; done?: string }): void {
-  try {
-    const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
+export function installEarly(STORAGE_KEY: string): void {
+  // any: אין כאן גישה לבדיקות שלמעלה, ולכן כל שדה נבדק לפני שמשתמשים בו.
+  type Data = any;
+  const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
+  const check = (ok: boolean) => {
+    if (!ok) throw new Error('unknown format');
+  };
+
+  function read(): Data {
     const text = localStorage.getItem(STORAGE_KEY);
     const saved = text === null ? { version: 1, code: {} } : JSON.parse(text);
-    if (!isObject(saved) || saved.version !== 1 || !isObject(saved.code)) return;
-    const chapters = saved.chapters === undefined ? {} : saved.chapters;
-    if (!isObject(chapters)) return;
-    const progress = chapters[number] || { done: [] };
-    if (!isObject(progress) || !Array.isArray(progress.done)) return;
-    if (change.step) progress.step = change.step;
-    if (change.done && !progress.done.includes(change.done)) progress.done.push(change.done);
-    chapters[number] = progress;
-    saved.chapters = chapters;
-    saved.current = number;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-  } catch {
-    // השמירה חסומה או פגומה. הסקריפט הראשי יציג את ההודעה.
+    check(isObject(saved) && saved.version === 1 && isObject(saved.code));
+    return saved;
   }
+
+  function update(change: (saved: Data) => void): boolean {
+    try {
+      const saved = read();
+      change(saved);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function keep(root: HTMLElement, type: string, show: (saved: Data) => void, change: (saved: Data) => void) {
+    try {
+      show(read());
+    } catch {
+      // השמירה חסומה או פגומה. הסקריפט של הרכיב יציג את ההודעה.
+    }
+    root.addEventListener(type, ({ target }) => {
+      // לחיצה על label מגיעה גם מה-label עצמו, לפני שהבחירה השתנתה.
+      if (root.dataset.ready || !(target as HTMLElement).matches('input, textarea')) return;
+      if (update(change)) delete root.dataset.unsaved;
+      else root.dataset.unsaved = 'true';
+    });
+  }
+
+  window.early = {
+    track(root) {
+      const radios = [...root.querySelectorAll('input')];
+      keep(
+        root,
+        'click',
+        (saved) => {
+          const chosen = radios.find(({ value }) => value === saved.track);
+          if (chosen) chosen.checked = true;
+        },
+        (saved) => (saved.track = radios.find(({ checked }) => checked)!.value),
+      );
+    },
+    code(root) {
+      const id = root.dataset.task!;
+      const editor = root.querySelector('textarea')!;
+      keep(
+        root,
+        'input',
+        ({ code }) => {
+          if (typeof code[id] === 'string') editor.value = code[id];
+        },
+        ({ code }) => (code[id] = editor.value),
+      );
+    },
+    rubric(root) {
+      const id = root.dataset.rubric!;
+      const boxes = [...root.querySelectorAll('input')];
+      keep(
+        root,
+        'change',
+        ({ rubric }) => {
+          const checked = isObject(rubric) && Array.isArray(rubric[id]) ? rubric[id] : [];
+          for (const box of boxes) box.checked = checked.includes(box.value);
+        },
+        (saved) => {
+          if (saved.rubric === undefined) saved.rubric = {};
+          check(isObject(saved.rubric));
+          saved.rubric[id] = boxes.filter((box) => box.checked).map((box) => box.value);
+        },
+      );
+    },
+    step(chapter, { step, done }) {
+      if (chapter.dataset.ready) return;
+      const number = Number(chapter.dataset.chapter);
+      const ok = update((saved) => {
+        if (saved.chapters === undefined) saved.chapters = {};
+        check(isObject(saved.chapters));
+        const progress = saved.chapters[number] ?? { done: [] };
+        check(isObject(progress) && Array.isArray(progress.done));
+        if (step) progress.step = step;
+        if (done && !progress.done.includes(done)) progress.done.push(done);
+        saved.chapters[number] = progress;
+        saved.current = number;
+      });
+      if (!ok && done) chapter.dataset.unsaved = `${chapter.dataset.unsaved ?? ''} ${done}`.trim();
+    },
+  };
+}
+
+/**
+ * הסקריפט של הרכיב נטען, ומעכשיו הוא שומר.
+ * מחזיר את data-unsaved: יש בו ערך אם הלומד שינה משהו שלא נשמר, ואז מה ששמור לא דורס אותו.
+ */
+export function takeOver(root: HTMLElement): string | undefined {
+  root.dataset.ready = 'true';
+  return root.dataset.unsaved;
 }

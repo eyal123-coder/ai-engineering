@@ -26,6 +26,7 @@ const rows = task.starter.split('\n').length + 4;
     aria-describedby={`${task.id}-help`}
     set:text={task.starter}
   />
+  <script is:inline>window.early.code(document.currentScript.parentElement);</script>
   <div class="below">
     {!practice && <TaskHelp task={task} />}
     <div class="actions live">
@@ -45,7 +46,7 @@ const rows = task.starter.split('\n').length + 4;
 
 <script>
   import { localScript, runPython, type Outcome, type PythonTest, type TestResult } from '../lib/python';
-  import { loadCode, saveCode, savePassed, STORAGE_KEY } from '../lib/storage';
+  import { loadCode, saveCode, savePassed, STORAGE_KEY, takeOver } from '../lib/storage';
 
   const tasks = [...document.querySelectorAll<HTMLElement>('.editor')];
   const runButtons = tasks.map((task) => task.querySelector<HTMLButtonElement>('.run')!);
@@ -163,9 +164,13 @@ const rows = task.starter.split('\n').length + 4;
       showSaving(ok);
     }
 
-    const saved = loadCode(id);
-    if (saved.code !== undefined) editor.value = saved.code;
-    showSaving(saved.ok);
+    if (takeOver(root)) {
+      save(editor.value);
+    } else {
+      const saved = loadCode(id);
+      if (saved.code !== undefined) editor.value = saved.code;
+      showSaving(saved.ok);
+    }
 
     editor.addEventListener('input', () => save(editor.value));
 

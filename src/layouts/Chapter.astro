@@ -2,7 +2,6 @@
 import type { CollectionEntry } from 'astro:content';
 import { chapterUrl } from '../lib/chapters';
 import { chapters, rtlOrder } from '../lib/curriculum';
-import { saveStepEarly, STORAGE_KEY } from '../lib/storage';
 import { url } from '../lib/url';
 import Base from './Base.astro';
 
@@ -79,9 +78,6 @@ const neighbors = await Promise.all(
   </div>
 </Base>
 
-{/* הפונקציה עצמה, כטקסט: סקריפט inline לא יכול לייבא קבצים. */}
-<script is:inline set:html={`window.saveStepEarly = (change) => (${saveStepEarly})('${STORAGE_KEY}', ${number}, change);`} />
-
 {/* inline, כדי שהצעד הנכון ייבחר לפני שהדף מצויר. בלי הסקריפט כל הצעדים מוצגים ברצף. */}
 <script is:inline>
   (() => {
@@ -127,14 +123,9 @@ const neighbors = await Promise.all(
       return steps.indexOf(document.getElementById(id)?.closest('.step'));
     }
 
-    /** שומר עד שהסקריפט השני נטען. ממנו והלאה הוא שומר, והוא מסמן את זה ב-data-ready. */
-    function saveEarly(change) {
-      if (!chapter.dataset.ready) window.saveStepEarly(change);
-    }
-
     /** צעד שהגיעו אליו דרך הכתובת. בלי # לא שומרים, כדי לא למחוק את המקום שבו עצרו. */
     function saveReached() {
-      if (location.hash.length > 1 && fromHash() >= 0) saveEarly({ step: steps[current].id });
+      if (location.hash.length > 1 && fromHash() >= 0) window.early.step(chapter, { step: steps[current].id });
     }
 
     const fitList = () => (list.open = !narrow.matches);
@@ -157,7 +148,7 @@ const neighbors = await Promise.all(
       done = new Set(detail);
       show(current);
     });
-    nextLink.addEventListener('click', () => saveEarly({ done: steps[current].id }));
+    nextLink.addEventListener('click', () => window.early.step(chapter, { done: steps[current].id }));
     window.addEventListener('hashchange', go);
     narrow.addEventListener('change', fitList);
     fitList();
@@ -170,7 +161,7 @@ const neighbors = await Promise.all(
 {/* שמירת ההתקדמות. לא inline, כי סקריפט inline לא יכול לייבא קבצים. */}
 <script>
   import { hebrewDay, localDay } from '../lib/date';
-  import { loadChapter, saveChapter, type ChapterProgress } from '../lib/storage';
+  import { loadChapter, saveChapter, takeOver, type ChapterProgress } from '../lib/storage';
 
   const chapter = document.querySelector<HTMLElement>('.chapter')!;
   const number = Number(chapter.dataset.chapter);
@@ -226,7 +217,8 @@ const neighbors = await Promise.all(
   });
 
   window.addEventListener('hashchange', remember);
-  chapter.dataset.ready = 'true';
+  const unsaved = takeOver(chapter)?.split(' ') ?? [];
+  progress = { ...progress, done: unsaved.reduce(withStep, progress.done) };
   finish.hidden = false;
   draw(saved.ok);
   remember();

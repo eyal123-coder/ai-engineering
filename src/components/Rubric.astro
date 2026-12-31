@@ -26,13 +26,14 @@ const { id, items } = Astro.props;
         ))
       }
     </fieldset>
+    <script is:inline>window.early.rubric(document.currentScript.closest('.rubric'));</script>
     <p class="summary" aria-live="polite"></p>
     <p class="saving"></p>
   </Reveal>
 </div>
 
 <script>
-  import { loadRubric, saveRubric } from '../lib/storage';
+  import { loadRubric, saveRubric, takeOver } from '../lib/storage';
 
   function advice(count: number, total: number): string {
     if (count < total / 2) return 'חזרו על הפרק, ונסו שוב בעוד כמה ימים.';
@@ -55,9 +56,13 @@ const { id, items } = Astro.props;
         : 'השמירה בדפדפן לא זמינה, ולכן הסימונים יימחקו כשתסגרו את הדף.';
     };
 
-    const saved = loadRubric(id);
-    for (const box of boxes) box.checked = saved.checked.includes(box.value);
-    draw(saved.ok);
+    if (takeOver(root)) {
+      draw(saveRubric(id, checked()));
+    } else {
+      const saved = loadRubric(id);
+      for (const box of boxes) box.checked = saved.checked.includes(box.value);
+      draw(saved.ok);
+    }
     root.addEventListener('change', () => draw(saveRubric(id, checked())));
   }
 </script>

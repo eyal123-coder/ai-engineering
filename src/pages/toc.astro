@@ -61,6 +61,7 @@ ${chapter} .kind { display: inline; }`;
               ))
             }
           </div>
+          <script is:inline>window.early.track(document.currentScript.parentElement);</script>
         </fieldset>
         {options.map(({ id, summary }) => <p class="summary" id={`summary-${id}`}>{summary}</p>)}
         <p class="saving" aria-live="polite"></p>
@@ -124,7 +125,7 @@ ${chapter} .kind { display: inline; }`;
 <style is:inline set:html={choiceCss}></style>
 
 <script>
-  import { loadTrack, saveTrack } from '../lib/storage';
+  import { loadTrack, saveTrack, takeOver } from '../lib/storage';
 
   const radios = [...document.querySelectorAll<HTMLInputElement>('input[name="track"]')];
   const showSaving = (ok: boolean) => {
@@ -133,10 +134,14 @@ ${chapter} .kind { display: inline; }`;
       : 'השמירה בדפדפן לא זמינה, ולכן הבחירה תימחק כשתסגרו את הדף.';
   };
 
-  const { ok, track } = loadTrack();
-  const chosen = radios.find(({ value }) => value === track);
-  if (chosen) chosen.checked = true;
-  showSaving(ok);
+  if (takeOver(document.querySelector('fieldset')!)) {
+    showSaving(saveTrack(radios.find(({ checked }) => checked)!.value));
+  } else {
+    const { ok, track } = loadTrack();
+    const chosen = radios.find(({ value }) => value === track);
+    if (chosen) chosen.checked = true;
+    showSaving(ok);
+  }
   // click ולא change, כדי שגם לחיצה על המסלול שכבר מסומן מראש תישמר כבחירה. הוא מופעל גם במקלדת.
   for (const radio of radios) radio.addEventListener('click', () => showSaving(saveTrack(radio.value)));
 </script>

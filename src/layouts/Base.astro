@@ -11,6 +11,7 @@ import '@fontsource/source-code-pro/latin-400.css';
 import '@fontsource/source-code-pro/latin-600.css';
 import '../styles/tokens.css';
 import '../styles/global.css';
+import { installEarly, STORAGE_KEY } from '../lib/storage';
 import { url } from '../lib/url';
 
 interface Props {
@@ -34,6 +35,8 @@ const siteName = 'הנדסת בינה מלאכותית';
     <title>{title === siteName ? title : `${title} | ${siteName}`}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
+    {/* הפונקציה עצמה, כטקסט: סקריפט inline לא יכול לייבא קבצים. */}
+    <script is:inline set:html={`(${installEarly})('${STORAGE_KEY}');`} />
   </head>
   <body>
     <a class="skip" href="#content">דילוג לתוכן</a>
