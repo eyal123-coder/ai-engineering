@@ -17,6 +17,8 @@ export interface Saved {
   current?: number;
   /** התפקיד שנבחר בתוכן העניינים. */
   track?: string;
+  /** מצב התצוגה שנבחר. חסר אצל מי שלא בחר, ואז האתר בהיר. */
+  theme?: 'light' | 'dark';
   /** החזרות, לפי ה-id של השאלה. נשארות גם אחרי "ביטול הסיום". */
   review?: Record<string, Review>;
 }
@@ -232,6 +234,8 @@ export interface Early {
   code(root: HTMLElement): void;
   rubric(root: HTMLElement): void;
   step(chapter: HTMLElement, change: { step?: string; done?: string }): void;
+  /** בלי כפתור: מחילה את מה ששמור. עם כפתור: גם מפעילה אותו. */
+  theme(button?: HTMLButtonElement): void;
 }
 
 declare global {
@@ -341,6 +345,35 @@ export function installEarly(STORAGE_KEY: string): void {
         saved.current = number;
       });
       if (!ok && done) chapter.dataset.unsaved = `${chapter.dataset.unsaved ?? ''} ${done}`.trim();
+    },
+    // אין לכפתור סקריפט מהרשת, ולכן אין כאן takeOver.
+    theme(button) {
+      const root = document.documentElement;
+      const show = () => {
+        try {
+          const { theme } = read();
+          if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+        } catch {
+          // השמירה חסומה או פגומה. המצב שמוצג נשאר.
+        }
+        if (!button) return;
+        const name = root.dataset.theme === 'dark' ? 'בהיר' : 'כהה';
+        button.querySelector('.name')!.textContent = name;
+        button.setAttribute('aria-label', `מצב ${name}`);
+      };
+      show();
+      if (!button) return;
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = theme;
+        update((saved) => (saved.theme = theme));
+        show();
+      });
+      // לשונית אחרת, חזרה "אחורה" וטעינת גיבוי.
+      window.addEventListener('storage', ({ key }) => key === STORAGE_KEY && show());
+      window.addEventListener('pageshow', ({ persisted }) => persisted && show());
+      document.addEventListener('progress-replaced', show);
     },
   };
 }

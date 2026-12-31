@@ -124,7 +124,9 @@ interface Props {
   });
   find('.confirm').addEventListener('click', () => {
     if (!pending) return;
-    if (!replaceAll(pending)) return say('ההחלפה לא נשמרה בדפדפן. ההתקדמות הקודמת נשארה כמו שהייתה.');
+    // גיבוי בלי מצב תצוגה לא משנה את מה שמוצג עכשיו.
+    const theme = pending.theme ?? (document.documentElement.dataset.theme as Saved['theme']);
+    if (!replaceAll({ ...pending, theme })) return say('ההחלפה לא נשמרה בדפדפן. ההתקדמות הקודמת נשארה כמו שהייתה.');
     close();
     say('ההתקדמות הוחלפה במה שהיה בקובץ.');
     // אירוע storage מגיע רק ללשוניות אחרות.

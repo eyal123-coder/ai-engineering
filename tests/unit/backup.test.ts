@@ -11,6 +11,7 @@ const full: Saved = {
   chapters: { 31: { done: ['why'], step: 'rrf', finished: '2026-12-30' }, 25: { done: [] } },
   current: 31,
   track: 'ai-engineer',
+  theme: 'dark',
   review: { '31-recall-ceiling': { days: 3, due: '2027-01-03' } },
 };
 const file = (saved: unknown, more: object = {}) =>
@@ -69,6 +70,9 @@ describe('קובץ לא תקין', () => {
     'current שלילי': { ...full, current: -1 },
     'תגית בתפקיד': { ...full, track: script },
     'null בתפקיד': { ...full, track: null },
+    'מצב תצוגה לא מוכר': { ...full, theme: 'blue' },
+    'תגית במצב תצוגה': { ...full, theme: script },
+    'null במצב תצוגה': { ...full, theme: null },
     'חזרה בלי תאריך': { ...full, review: { a: { days: 1 } } },
     'חזרה עם 0 ימים': { ...full, review: { a: { days: 0, due: '2027-01-01' } } },
     'חזרה עם תגית בתאריך': { ...full, review: { a: { days: 1, due: script } } },

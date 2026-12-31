@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import CodeEditor from '../../components/CodeEditor.astro';
+import ThemeButton from '../../components/ThemeButton.astro';
 import Timer from '../../components/Timer.astro';
 import Base from '../../layouts/Base.astro';
 import { getTasks, type PracticeTask } from '../../lib/tasks';
@@ -31,6 +32,7 @@ const { Content } = await render(entry);
     </span>
     <Timer minutes={minutes} over="הזמן נגמר. הריצו את הבדיקות ובדקו מה עוד חסר." small />
     <button type="button" class="button mode live">מעבר למצב ראיון</button>
+    <ThemeButton />
     <div class="choice" role="group" aria-label="קוד מראיון קודם" hidden>
       <p>נשאר קוד מראיון קודם. להמשיך ממנו?</p>
       <button type="button" class="button" data-action="continue">להמשיך ממנו</button>

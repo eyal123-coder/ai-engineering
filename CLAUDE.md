@@ -78,7 +78,7 @@
 - [ ] שלב 5: איבוד נתונים, "הצגת כל הפרק", מצב כהה ובדיקה בטלפון. הפירוט ב"תוכנית שלב 5"
   - [x] 1: איבוד נתונים לפני שהסקריפט נטען: תפקיד, קוד ומחוון
   - [x] 2: "הצגת כל הפרק", ותיקון בחירת שאלה במעבדה לפני הטעינה
-  - [ ] 3: מצב כהה
+  - [x] 3: מצב כהה
   - [ ] 4: push של אייל
   - [ ] 5: תיקונים מהבדיקה של אייל בטלפון
 - [ ] שלב 5ב: מפת מיומנויות, מקור אחד שכל היכולות קוראות ממנו. בלעדיה לא כותבים פרקים חדשים
@@ -140,7 +140,7 @@ src/content/chapters/     קובץ MDX לכל פרק, למשל 31-hybrid-search.
 src/content/tasks/        קובץ MDX לכל משימת קוד: הוראות ורמזים. השם זהה ל-id ב-tasks-31.ts
 src/pages/practice/       דף תרגול לכל משימת קוד
 src/data/curriculum.json  חלקים, פרקים, ליבה ומסלולים. מקור האמת היחיד
-src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, CodeEditor, TaskHelp, ReviewQuestions, InterviewAnswer, Pause, Backup, Rubric, Timer
+src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, CodeEditor, TaskHelp, ReviewQuestions, InterviewAnswer, Pause, Backup, Rubric, Timer, ThemeButton
 src/data/lab-31.ts        נתוני המעבדה של פרק 31. ב-tasks-31.ts: קוד ההתחלה והבדיקות של המשימות
 src/data/questions.ts     הבדיקה העצמית ושאלות הראיון, לפרק ולחזרה. לשאלת ראיון יש מצב, רמה, רמז, נקודות לתשובה, טעות ושאלת המשך. לכל נקודה בתשובה יש מקור, חישוב או סימון "שיקול הנדסי". לא משנים id קיים, כי החזרות נשמרות לפיו
 src/data/simulations.ts   סימולציות הראיון שמופיעות ב"מה נשאר לתרגל" בדף הבית

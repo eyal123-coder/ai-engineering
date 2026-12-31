@@ -42,6 +42,7 @@ const isSaved = shape(
     chapters: record((key) => /^\d{1,3}$/.test(String(key)), shape({ done: isIds }, { step: isId, finished: isDate })),
     current: isNumber,
     track: isId,
+    theme: (value) => value === 'light' || value === 'dark',
     review: record(isId, shape({ days: (value) => isNumber(value) && value !== 0, due: isDate })),
   },
 );

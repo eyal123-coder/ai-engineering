@@ -1,0 +1,34 @@
+---
+// מחליף בין מצב בהיר לכהה. מוסתר בלי JavaScript, ועובד לפני שהסקריפטים מהרשת נטענו.
+---
+
+<button type="button" class="theme" aria-label="מצב כהה" hidden><span class="long">מצב </span><span class="name">כהה</span></button>
+<script is:inline>window.early.theme(document.currentScript.previousElementSibling);</script>
+
+<style>
+  .theme {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .theme[hidden] {
+    display: none;
+  }
+
+  .theme:hover {
+    color: var(--blue);
+  }
+
+  /* בטלפון רק "כהה", כדי שראש האתר ייכנס לשורה אחת. השם המלא ב-aria-label. */
+  @media (max-width: 560px) {
+    .long {
+      display: none;
+    }
+  }
+</style>

@@ -11,6 +11,7 @@ import '@fontsource/source-code-pro/latin-400.css';
 import '@fontsource/source-code-pro/latin-600.css';
 import '../styles/tokens.css';
 import '../styles/global.css';
+import ThemeButton from '../components/ThemeButton.astro';
 import { installEarly, STORAGE_KEY } from '../lib/storage';
 import { url } from '../lib/url';
 
@@ -35,8 +36,8 @@ const siteName = 'הנדסת בינה מלאכותית';
     <title>{title === siteName ? title : `${title} | ${siteName}`}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
-    {/* הפונקציה עצמה, כטקסט: סקריפט inline לא יכול לייבא קבצים. */}
-    <script is:inline set:html={`(${installEarly})('${STORAGE_KEY}');`} />
+    {/* הפונקציה עצמה, כטקסט: סקריפט inline לא יכול לייבא קבצים. מצב התצוגה מוחל כאן, לפני שהדף מצויר. */}
+    <script is:inline set:html={`(${installEarly})('${STORAGE_KEY}');window.early.theme();`} />
   </head>
   <body>
     <a class="skip" href="#content">דילוג לתוכן</a>
@@ -48,6 +49,7 @@ const siteName = 'הנדסת בינה מלאכותית';
           <slot name="header" />
           <nav aria-label="ראשי">
             <a href={url('/toc/')}>תוכן העניינים</a>
+            <ThemeButton />
           </nav>
         </div>
       </slot>
@@ -73,6 +75,18 @@ const siteName = 'הנדסת בינה מלאכותית';
     flex-wrap: wrap;
     justify-content: space-between;
     column-gap: var(--space-4);
+  }
+
+  nav {
+    display: flex;
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  @media (max-width: 560px) {
+    nav {
+      column-gap: var(--space-3);
+    }
   }
 
   header a {
