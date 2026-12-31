@@ -40,7 +40,7 @@ describe('השאלות', () => {
 
   it('לכל שאלת ראיון יש כל החלקים, ובכל פרק יש שאלה על פשרה', () => {
     for (const { scenario, title, hint, points, mistake, followUp } of interview) {
-      for (const text of [scenario, title, hint, mistake, followUp, ...points]) expect(text.trim()).not.toBe('');
+      for (const text of [scenario, title, hint, mistake, followUp, ...points.map(({ text }) => text)]) expect(text.trim()).not.toBe('');
       expect(points.length).toBeGreaterThanOrEqual(3);
       expect(followUp).toMatch(/\?$/);
     }
@@ -49,11 +49,38 @@ describe('השאלות', () => {
     }
   });
 
+  it('כל נקודה נשענת על דבר אחד: מקור, חישוב או שיקול הנדסי', () => {
+    for (const point of interview.flatMap(({ points }) => points)) {
+      expect(['source', 'computed', 'judgement'].filter((basis) => basis in point), point.text).toHaveLength(1);
+      if ('source' in point) expect(point.source.url).toMatch(/^https:\/\//);
+    }
+  });
+
+  it('ערכי p: ארבע שאלות מתוך 200 השתפרו ואף אחת לא נפגעה', () => {
+    const n = 200;
+    const changed = 4;
+    // Permutation Test: הסימן של כל הפרש מתהפך בסיכוי חצי, ורק שני צירופים קיצוניים כמו מה שנמדד.
+    const permutation = 2 / 2 ** changed;
+    // t-test: שטח שני הזנבות של התפלגות t עם n - 1 דרגות חופש, באינטגרציה נומרית.
+    const mean = changed / n;
+    const t = mean / Math.sqrt((mean * (1 - mean)) / (n - 1));
+    const df = n - 1;
+    const density = (x: number) => (1 + (x * x) / df) ** (-(df + 1) / 2);
+    const area = (to: number) => {
+      const width = to / 20_000;
+      return Array.from({ length: 20_000 }, (_, i) => density((i + 0.5) * width) * width).reduce((a, b) => a + b, 0);
+    };
+    const p = 1 - area(t) / area(50);
+    const text = interview.find(({ id }) => id === '31-small-improvement')!.points.map((point) => point.text).join(' ');
+    expect(text).toContain(`p = ${p.toFixed(3)}</bdi> ב־t-test`);
+    expect(text).toContain(`p = ${permutation}</bdi> ב־Permutation`);
+  });
+
   it('המספרים בתשובות מחושבים', () => {
-    const points = (id: string) => interview.find((question) => question.id === id)!.points.join(' ');
+    const points = (id: string) => interview.find((question) => question.id === id)!.points.map(({ text }) => text).join(' ');
     expect(points('31-when-not-hybrid')).toContain(`${Math.round((1 - 0.96) * 100)} שאלות מתוך 100`);
-    expect(points('31-rrf-hurts')).toContain(`שווה ${(2 / (60 + 10)).toFixed(4)}, ומקום 1`);
-    expect(points('31-rrf-hurts')).toContain(`שווה ${(1 / (60 + 1)).toFixed(4)}.`);
+    expect(points('31-rrf-hurts')).toContain(`מקבל ${(2 / (60 + 10)).toFixed(4)}, ומסמך`);
+    expect(points('31-rrf-hurts')).toContain(`מקבל ${(1 / (60 + 1)).toFixed(4)}.`);
     expect(points('31-small-improvement')).toContain(`הפרש נטו של ${Math.round((0.82 - 0.8) * 200)} שאלות`);
   });
 });

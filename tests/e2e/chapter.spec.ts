@@ -19,7 +19,7 @@ const overflow = (page: Page) =>
 async function checkQuestions(page: Page, open: (id: string) => Promise<unknown>) {
   for (const [id] of steps.slice(0, 6)) {
     await open(id);
-    const question = step(page, id).locator('.question');
+    const question = step(page, id).locator('.question:not(.guess)');
     const radios = question.getByRole('radio');
     const why = question.locator('.why');
     await expect(radios).toHaveCount(3);
@@ -42,11 +42,11 @@ async function checkQuestions(page: Page, open: (id: string) => Promise<unknown>
     await expect(why.filter({ hasText: /^\s*נכון\./ })).toHaveCount(1);
   }
   // כל שאלה שמרה את הבחירה שלה.
-  await expect(page.locator('.question input:checked')).toHaveCount(6);
+  await expect(page.locator('.question:not(.guess) input:checked')).toHaveCount(6);
 }
 
 async function checkSelfTest(page: Page) {
-  const box = step(page, 'why').locator('h2 + details');
+  const box = step(page, 'why').locator('> details.reveal');
   await expect(box).not.toHaveAttribute('open');
   await expect(box.locator('details').first()).toBeHidden();
   await box.locator('> summary').click();
@@ -321,7 +321,7 @@ test('המחוונים בצעד RRF: ציונים, שוויון ומנצח', asy
 
 test('שאלת סיום במקלדת, עם פוקוס גלוי', async ({ page }) => {
   await page.goto(`${path}#rrf`);
-  const radios = step(page, 'rrf').getByRole('radio');
+  const radios = step(page, 'rrf').locator('.question:not(.guess)').getByRole('radio');
   await radios.first().focus();
   await page.keyboard.press('ArrowDown');
   await expect(radios.nth(1)).toBeChecked();
@@ -337,7 +337,7 @@ test('בדיקה עצמית: קטע אחד סגור בראש צעד 1, בעכב�
   const summary = page.getByText('בדיקה עצמית: אפשר לדלג?');
   await summary.focus();
   await page.keyboard.press('Enter');
-  await expect(step(page, 'why').locator('h2 + details')).toHaveAttribute('open');
+  await expect(step(page, 'why').locator('> details.reveal')).toHaveAttribute('open');
 });
 
 test('פרק מוכן: מופיע במנועי חיפוש, בלי "טיוטה", וההערה על המודלים נשארת', async ({ page }) => {
@@ -458,4 +458,49 @@ test.describe('בלי JavaScript', () => {
     await checkQuestions(page, async () => {});
     await checkSelfTest(page);
   });
+});
+
+test('התקלה הפותחת מופיעה לפני הבדיקה העצמית', async ({ page }) => {
+  await page.goto(path);
+  const opening = (await page.getByText('נציגת תמיכה מחפשת').boundingBox())!;
+  const selfTest = (await step(page, 'why').locator('> details.reveal').boundingBox())!;
+  expect(opening.y + opening.height).toBeLessThanOrEqual(selfTest.y);
+});
+
+for (const javaScriptEnabled of [true, false]) {
+  test(`ניחוש בראש ארבעה צעדים, קצר ועם הסבר לכל תשובה${javaScriptEnabled ? '' : ', בלי JavaScript'}`, async ({ browser }) => {
+    const page = await (await browser.newContext({ javaScriptEnabled })).newPage();
+    for (const id of ['bm25', 'rerank', 'hebrew', 'measure']) {
+      await page.goto(`${path}#${id}`);
+      const guess = step(page, id).locator('h2 + .guess');
+      await expect(guess.getByRole('heading')).toHaveText('ניחוש קצר');
+      await expect(guess.locator('.hint')).toContainText('אפשר גם לדלג');
+      const radios = guess.getByRole('radio');
+      const count = await radios.count();
+      expect([2, 3]).toContain(count);
+      const texts = new Set<string>();
+      for (let i = 0; i < count; i++) {
+        expect((await guess.locator('.option').nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await radios.nth(i).check();
+        await expect(guess.locator('.why:visible')).toHaveCount(1);
+        texts.add((await guess.locator('.why:visible').textContent())!);
+      }
+      expect(texts.size).toBe(count);
+      expect([...texts].filter((text) => text.trim().startsWith('נכון.'))).toHaveLength(1);
+    }
+    await page.context().close();
+  });
+}
+
+test('נקודות עצירה בצעדים הארוכים, והסיכום מחזיר לכל צעד', async ({ page }) => {
+  await page.goto(`${path}#measure`);
+  await expect(page.locator('.pause:visible')).toHaveCount(2);
+  await page.goto(`${path}#interview`);
+  await expect(page.locator('.pause:visible')).toHaveCount(2);
+  const links = step(page, 'interview').locator('#עכשיו-אתם-יודעים + ul a');
+  expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(
+    steps.slice(0, 6).map(([id]) => `#${id}`),
+  );
+  await links.nth(2).click();
+  await expect(step(page, 'rrf')).toBeVisible();
 });

@@ -22,6 +22,7 @@ import CodeTask from '../../components/CodeTask.astro';
 import Deep from '../../components/Deep.astro';
 import Lab from '../../components/Lab.astro';
 import Meta from '../../components/Meta.astro';
+import Pause from '../../components/Pause.astro';
 import Question from '../../components/Question.astro';
 import Reveal from '../../components/Reveal.astro';
 import ReviewQuestions from '../../components/ReviewQuestions.astro';
@@ -31,6 +32,8 @@ import Step from '../../components/Step.astro';
 import Timer from '../../components/Timer.astro';
 
 <Step id="why" title="כל חיפוש עיוור למשהו אחר">
+
+נציגת תמיכה מחפשת ״שגיאה <bdi>E-4012</bdi>״, והחיפוש הווקטורי מחזיר ראשון את המאמר על <bdi>E-4120</bdi>. אותן ספרות, תקלה אחרת. הלקוח מקבל הוראות שלא יעזרו לו, למרות שהמאמר הנכון נמצא במאגר. איך חיפוש שמבין משמעות נכשל דווקא בקוד מדויק?
 
 <Reveal title="בדיקה עצמית: אפשר לדלג?">
 
@@ -85,13 +88,29 @@ import Timer from '../../components/Timer.astro';
 
 <Step id="bm25" title="BM25: כמה המילה נדירה, וכמה היא חוזרת">
 
-BM25 נותן לכל מסמך ציון לפי מילות השאלה שמופיעות בו. הציון הוא סכום על כל מילה <bdi>t</bdi> בשאלה <bdi>q</bdi>:
+<Question
+  guess
+  id="g-bm25"
+  options={[
+    { text: '״שגיאה״', why: 'המילה מתארת את הנושא, אבל היא נפוצה במאמרי תמיכה. היא כמעט לא עוזרת להבדיל ביניהם.' },
+    { text: '<bdi>E-4012</bdi>', why: 'הקוד נדיר, ולכן הוא מצביע כמעט ישר על המסמך הנכון. ״שגיאה״ מתאימה להרבה מאמרי תמיכה.', correct: true },
+    { text: 'שתיהן באותה מידה', why: 'אז כל מאמר על שגיאה כלשהי היה מקבל חצי מהניקוד. המילה הנדירה מבדילה טוב יותר.' },
+  ]}
+>
+
+מחפשים ״שגיאה <bdi>E-4012</bdi>״. איזו מילה צריכה להשפיע יותר על הדירוג, ולמה?
+
+</Question>
+
+את הרעיון הזה מודד <bdi>idf</bdi>: ככל שמילה נמצאת בפחות מסמכים, היא שווה יותר. BM25 נותן לכל מסמך ציון לפי מילות השאלה שמופיעות בו. הציון הוא סכום על כל מילה <bdi>t</bdi> בשאלה <bdi>q</bdi>:
 
 <div class="formula" dir="ltr" tabindex="0" role="group" aria-label="נוסחת BM25"><math display="block"><mi>BM25</mi><mo stretchy="false">(</mo><mi>q</mi><mo>,</mo><mi>d</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mrow><mi>t</mi><mo>∈</mo><mi>q</mi></mrow></munder><mi>idf</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>·</mo><mfrac><mrow><mi>tf</mi><mo>·</mo><mo>(</mo><msub><mi>k</mi><mn>1</mn></msub><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mrow><mi>tf</mi><mo>+</mo><msub><mi>k</mi><mn>1</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>b</mi><mo>+</mo><mi>b</mi><mo>·</mo><mfrac><mrow><mo>|</mo><mi>d</mi><mo>|</mo></mrow><mi>avg</mi></mfrac><mo>)</mo></mrow></mfrac></math></div>
 
-- **idf:** מילה נדירה בקורפוס שווה יותר.
-- **tf עם <bdi>k₁</bdi>:** חזרה על מילה עוזרת, אבל פחות ופחות. ערך מקובל: 1.2.
-- **b:** כמה להעניש מסמך ארוך. ערך מקובל: 0.75.
+- **idf:** מונח שנמצא במסמך אחד מתוך 14 מקבל 2.30, ומונח שנמצא בארבעה מקבל 1.20.
+- **tf עם <bdi>k₁</bdi>:** חזרה על מילה עוזרת, אבל פחות ופחות. ברירת המחדל: 1.2.
+- **b:** כמה להעניש מסמך ארוך. ברירת המחדל: 0.75.
+
+אלה ברירות המחדל ב־[Lucene](https://lucene.apache.org/core/10_3_0/core/org/apache/lucene/search/similarities/BM25Similarity.html) וב־[Elasticsearch](https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity) (נבדק ב־30 בדצמבר 2026).
 
 ### דוגמה מספרית
 
@@ -209,8 +228,8 @@ k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <
   id="q-rrf"
   options={[
     { text: 'המסמך שנמצא בשתי הרשימות', why: '<bdi dir="ltr">2/70</bdi> הוא 0.0286, ו־<bdi dir="ltr">1/61</bdi> הוא 0.0164.', correct: true },
-    { text: 'המסמך שנמצא במקום 1', why: 'חשבו <bdi dir="ltr">1/70 + 1/70</bdi> מול <bdi dir="ltr">1/61</bdi>.' },
-    { text: 'שוויון', why: 'חשבו <bdi dir="ltr">1/70 + 1/70</bdi> מול <bdi dir="ltr">1/61</bdi>.' },
+    { text: 'המסמך שנמצא במקום 1', why: 'מקום ראשון שווה <bdi dir="ltr">1/61</bdi>, רק מעט יותר ממקום 10, ששווה <bdi dir="ltr">1/70</bdi>. לכן שתי הופעות שוות יותר מאחת.' },
+    { text: 'שוויון', why: 'שוויון היה יוצא רק אילו המסמך היה במקום 62 בשתי הרשימות: <bdi dir="ltr">1/122 + 1/122 = 1/61</bdi>. מקום 10 גבוה בהרבה.' },
   ]}
 >
 
@@ -223,6 +242,20 @@ k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <
 </Step>
 
 <Step id="rerank" title="Reranking: שופט יקר לרשימה קצרה">
+
+<Question
+  guess
+  id="g-rerank"
+  options={[
+    { text: 'כ־4 שניות', why: 'זה מתאים לאלף מסמכים. מיליון הם פי 20,000 מ־50.' },
+    { text: 'כ־7 דקות', why: 'זה מתאים ל־100,000 מסמכים. מיליון הם פי 20,000 מ־50.' },
+    { text: 'יותר משעה', why: 'פי 20,000 מ־0.2 שניות הם כ־67 דקות, לשאלה אחת. לכן השופט המדויק מקבל רק רשימה קצרה.', correct: true },
+  ]}
+>
+
+נניח שמודל שקורא את השאלה יחד עם כל מסמך מדרג 50 מסמכים ב־0.2 שניות. כמה זמן ייקח לו לדרג מיליון?
+
+</Question>
 
 <div class="two">
 <div>
@@ -263,7 +296,7 @@ k קובע כמה המקום הראשון חזק מהבאים אחריו. עם <
 
 ### הקוד המלא של הצינור
 
-שני המודלים פתוחים ורצים מקומית בחינם, אחרי הורדה גדולה בהרצה הראשונה. הקוד משתמש ב־<bdi>BM25</bdi> וב־<bdi>rrf</bdi> מהצעדים הקודמים:
+המשקלים של שני המודלים פתוחים: [<bdi>bge-m3</bdi>](https://huggingface.co/BAAI/bge-m3) ברישיון MIT ו־[<bdi>bge-reranker-v2-m3</bdi>](https://huggingface.co/BAAI/bge-reranker-v2-m3) ברישיון Apache 2.0 (נבדק ב־30 בדצמבר 2026). ההרצה הראשונה מורידה אותם למחשב. הקוד משתמש ב־<bdi>BM25</bdi> וב־<bdi>rrf</bdi> מהצעדים הקודמים:
 
 ```python
 import numpy as np
@@ -296,9 +329,9 @@ class HybridSearch:
 
 <Deep title="בין שני הקצוות: Late Interaction ו־LLM Reranker">
 
-[ColBERT](https://arxiv.org/abs/2004.12832) שומר וקטור לכל Token במקום אחד למסמך. לכל Token בשאלה לוקחים את ההתאמה הטובה ביותר במסמך, ומסכמים. זה מדויק יותר מ־Bi-Encoder וניתן לחישוב מראש, במחיר אינדקס גדול בהרבה.
+[ColBERT](https://arxiv.org/abs/2004.12832) שומר וקטור לכל Token במקום אחד למסמך. לכל Token בשאלה לוקחים את ההתאמה הטובה ביותר במסמך, ומסכמים. את וקטורי המסמכים אפשר לחשב מראש. לפי [ColBERTv2](https://arxiv.org/abs/2112.01488), השיטה לרוב מדויקת יותר מווקטור אחד למסמך, אבל מודל של וקטור אחד שאומן היטב יכול להשתוות אליה. בלי דחיסה, האינדקס גדול פי 10 בערך.
 
-אפשר גם לבקש מ־LLM לדרג מועמדים. זה גמיש ומקבל הוראות, אבל יקר ואיטי יותר, והתוצאה עלולה להשתנות לפי סדר המועמדים. בודקים את זה על ידי ערבוב הסדר והרצה חוזרת.
+אפשר גם לבקש מ־LLM לדרג מועמדים. [השוואה של שיטות דירוג עם LLM](https://arxiv.org/abs/2310.09497) מצאה פשרה בין איכות לבין זמן ו־Tokens. התוצאה עלולה להשתנות גם [לפי סדר המועמדים](https://arxiv.org/abs/2310.07712), ולכן מערבבים את הסדר ומריצים שוב.
 
 </Deep>
 
@@ -319,6 +352,20 @@ class HybridSearch:
 
 <Step id="hebrew" title="בעברית, BM25 צריך עזרה">
 
+<Question
+  guess
+  id="g-hebrew"
+  options={[
+    { text: 'ישתפרו', why: 'זה הגיוני, אבל זה לא מה שקרה. נוספו התאמות נכונות וגם רעש, והממוצע נשאר אותו דבר.' },
+    { text: 'לא ישתנו', why: 'נוספו התאמות נכונות וגם רעש, והממוצע נשאר אותו דבר.', correct: true },
+    { text: 'ירדו', why: 'נוסף רעש, אבל לא מספיק כדי להוריד את הממוצע בשש השאלות.' },
+  ]}
+>
+
+אם נוסיף לכל מילה גם צורה בלי תחילית, כך ש״השגיאה״ תתאים ל״שגיאה״, מה יקרה למדדים הממוצעים על שש שאלות הדוגמה?
+
+</Question>
+
 בעברית תחיליות נדבקות למילה: ״השגיאה״, ״ובשגיאה״ ו״שגיאה״ הן שלוש מילים שונות עבור BM25. גם השורש מתחבא: ״מסתנכרנים״ ו״סנכרון״ לא חולקים אף Token.
 
 ניסינו שיטה פשוטה על נתוני הדוגמה: מוסיפים לכל מילה עוד צורה, בלי האות הראשונה, אם האות יכולה להיות תחילית. בשאלה על <bdi>E-4012</bdi> נוספו גם מסמכי שגיאה אחרים, כי ״השגיאה״ התפצלה ל״שגיאה״. המדדים הממוצעים לא השתפרו, ו״מסתנכרנים״ עדיין לא נמצאת. <mark>חיתוך אותיות פשוט מוסיף גם התאמות וגם רעש</mark>, למשל ״שלום״ שהופכת ל״לום״. כדי לראות את זה, סמנו [במעבדה](#lab) את ״להוריד תחיליות״.
@@ -326,6 +373,8 @@ class HybridSearch:
 - **נקודת פתיחה טובה:** BM25 פשוט, יחד עם מודל Embeddings רב־לשוני שמכסה את ההטיות.
 - **שיפור:** מנתח מורפולוגי שמחזיר את צורת הבסיס, באינדקס וגם בשאלה.
 - **תמיד:** סט בדיקה בעברית. תוצאות של מודל באנגלית לא מבטיחות דבר על עברית.
+
+שלוש ההמלצות הן שיקול הנדסי. על המסמכים שלכם צריך למדוד.
 
 <Question
   id="q-hebrew"
@@ -343,6 +392,19 @@ class HybridSearch:
 </Step>
 
 <Step id="measure" title="מודדים כל שלב בנפרד">
+
+<Question
+  guess
+  id="g-measure"
+  options={[
+    { text: 'כן', why: 'הוא תמיד בין שלושת הראשונים, אבל לא תמיד ראשון. לכן צריך שני מדדים.' },
+    { text: 'לא', why: 'להגיע לרשימה ולהיות בראשה הם שני דברים שונים. לכן צריך שני מדדים.', correct: true },
+  ]}
+>
+
+אחרי RRF, המסמך הנכון נמצא בין שלושת הראשונים בכל שש השאלות. האם הוא גם תמיד ראשון?
+
+</Question>
 
 **<bdi>Recall@k</bdi>** שואל אם המסמך הנכון נמצא בין k הראשונים. **MRR** הוא ממוצע של אחד חלקי המקום שלו: מקום 1 שווה 1, מקום 2 שווה 0.5.
 
@@ -389,13 +451,19 @@ def evaluate(search, dataset, k=3):
 
 </Question>
 
+<Pause>נשארו בצעד שתי משימות קוד, כ־15 דקות לכל אחת. הצעד והקוד שתכתבו נשמרים.</Pause>
+
 <CodeTask id="31-debug" />
+
+<Pause>נשארה משימת קוד אחת, כ־15 דקות.</Pause>
 
 <CodeTask id="31-ndcg" />
 
 </Step>
 
 <Step id="interview" title="ראיון ומשימת בית">
+
+בצעד הזה ארבעה חלקים, ולא צריך לעשות אותם ברצף: סימולציה (35 דקות), חמש שאלות (כ־15 דקות), שאלות LeetCode ומשימת בית (6 שעות).
 
 ### סימולציה: סבב System Design
 
@@ -421,11 +489,15 @@ def evaluate(search, dataset, k=3):
   ]}
 />
 
+<Pause>החלק הבא: חמש שאלות ראיון, כ־3 דקות לכל אחת.</Pause>
+
 ### שאלות ראיון
 
-ענו בקול לפני שפותחים. אם נתקעתם, פתחו קודם את הרמז. אחרי התשובה ענו גם על שאלת ההמשך, כי מראיין טוב לא עוצר בתשובה הראשונה. המצבים והמספרים בשאלות הומצאו.
+ענו בקול לפני שפותחים. אם נתקעתם, פתחו קודם את הרמז. אחרי התשובה ענו גם על שאלת ההמשך, כי מראיין טוב לא עוצר בתשובה הראשונה. המצבים והמספרים בשאלות הומצאו. ליד כל נקודה בתשובה כתוב על מה היא נשענת: מקור, חישוב או ״שיקול הנדסי״. שיקול הנדסי הוא המלצה בלי מקור ישיר, ואפשר להתווכח איתה.
 
 <ReviewQuestions chapter={31} kind="interview" />
+
+<Pause>החלק הבא: שאלות LeetCode, ואחריהן משימת הבית.</Pause>
 
 ### האלגוריתמים שמתחברים לפרק: Heap ו־Top-K
 
@@ -468,6 +540,17 @@ Recall לא מוגדר עבורן. חשבו עליהן בנפרד: איזה צי
 
 ענו בקול, בשתי דקות לכל שאלה: למה בחרתם ב־N הזה? מה היה נשבר עם פי 100 מסמכים? מה הייתם עושים עם יום נוסף?
 
+### עכשיו אתם יודעים
+
+- [להחליט](#why) אם חיפוש אחד מספיק, ולהסביר מה המחיר של חיפוש שני
+- [לחשב ציון BM25](#bm25) ולהסביר למה מילה נדירה שווה יותר
+- [למזג שתי רשימות עם RRF](#rrf) ולזהות מתי המיזוג מזיק
+- [לבחור כמה מועמדים לדרג](#rerank), לפי Recall ולפי תקציב הזמן
+- [להסביר מה קשה ל־BM25 בעברית](#hebrew) ומה בודקים קודם
+- [לאתר את השלב שנכשל](#measure) במקום לנחש
+
+אם אחד מהם עוד לא יושב טוב, הקישור מחזיר לצעד המתאים.
+
 ### כלים ומקורות
 
 העקרונות בפרק יציבים. הקטע הזה מתיישן מהר, ונבדק ב־30 בדצמבר 2026.
@@ -477,6 +560,7 @@ Recall לא מוגדר עבורן. חשבו עליהן בנפרד: איזה צי
 - [RRF ב־Elasticsearch](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion) וב־[OpenSearch](https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/rrf/): מימוש מוכן בתוך מנוע החיפוש. ב־Elasticsearch ברירת המחדל היא <bdi dir="ltr">k = 60</bdi>.
 - [<bdi>Cormack, Clarke, Büttcher (2009)</bdi>](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf): המאמר המקורי על RRF, שני עמודים.
 - [Elastic על Hybrid Retrieval](https://www.elastic.co/search-labs/blog/improving-information-retrieval-elastic-stack-hybrid): ניסויים על k ועל שילוב ציונים.
-- שתי משרות שמבקשות Hybrid Search ו־Reranking: [Seeking Alpha](https://www.comeet.com/jobs/seekingalpha/46.006/senior-python-ai-engineer-rag--llm-search/7D.666) ו־[dunnhumby](https://job-boards.greenhouse.io/dunnhumby/jobs/7638736003). אלה משרות בכירות, והקישורים יפסיקו לעבוד כשהן ייסגרו.
+- משרת ג׳וניור שמבקשת להבין חיפוש וקטורי, Reranking ומדידת חיפוש: [Towards AI](https://towardsai.net/valuecreation/junior-ai-engineer/), לונדון. היא מבקשת 1–3 שנות ניסיון, או הוכחה אחרת כמו פרויקטים וקוד פתוח.
+- שתי משרות בכירות שמבקשות Hybrid Search ו־Reranking, ב־[Seeking Alpha](https://www.comeet.com/jobs/seekingalpha/46.006/senior-python-ai-engineer-rag--llm-search/7D.666) וב־[dunnhumby](https://job-boards.greenhouse.io/dunnhumby/jobs/7638736003). הקישורים למשרות יפסיקו לעבוד כשהן ייסגרו.
 
 </Step>

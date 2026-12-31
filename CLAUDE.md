@@ -94,9 +94,9 @@ src/content/chapters/     קובץ MDX לכל פרק, למשל 31-hybrid-search.
 src/content/tasks/        קובץ MDX לכל משימת קוד: הוראות ורמזים. השם זהה ל-id ב-tasks-31.ts
 src/pages/practice/       דף תרגול לכל משימת קוד
 src/data/curriculum.json  חלקים, פרקים, ליבה ומסלולים. מקור האמת היחיד
-src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, CodeEditor, TaskHelp, ReviewQuestions, InterviewAnswer, Backup, Rubric, Timer
+src/components/           Step, Question, Reveal, Deep, Meta, CodeBlock, Lab, Slider, RrfSliders, CodeTask, CodeEditor, TaskHelp, ReviewQuestions, InterviewAnswer, Pause, Backup, Rubric, Timer
 src/data/lab-31.ts        נתוני המעבדה של פרק 31. ב-tasks-31.ts: קוד ההתחלה והבדיקות של המשימות
-src/data/questions.ts     הבדיקה העצמית ושאלות הראיון, לפרק ולחזרה. לשאלת ראיון יש מצב, רמה, רמז, נקודות לתשובה, טעות ושאלת המשך. לא משנים id קיים, כי החזרות נשמרות לפיו
+src/data/questions.ts     הבדיקה העצמית ושאלות הראיון, לפרק ולחזרה. לשאלת ראיון יש מצב, רמה, רמז, נקודות לתשובה, טעות ושאלת המשך. לכל נקודה בתשובה יש מקור, חישוב או סימון "שיקול הנדסי". לא משנים id קיים, כי החזרות נשמרות לפיו
 src/data/simulations.ts   סימולציות הראיון שמופיעות ב"מה נשאר לתרגל" בדף הבית
 src/layouts/              Base.astro, Chapter.astro
 src/styles/tokens.css     צבעים, גופנים ומרווחים
@@ -166,6 +166,7 @@ steps:                 # 5–7 צעדים. ה-id זהה ל-id של <Step>
 ## דיוק
 
 - כל עובדה על כלי, גרסה, מחיר או מודל נבדקת במקור רשמי ומקבלת קישור.
+- קוראים את החלק שתומך בטענה, לא רק את התקציר. "נתמכת" = יש מקור ישיר.
 - כל מספר בדוגמה מחושב בקוד, לא נכתב בעל פה.
 - נתונים מומצאים, וקטורים ידניים וציונים מדומים מסומנים ליד המקום שבו הם מופיעים.
 - לא מעתיקים טקסט ממאמרים, ספרים או קורסים. כותבים מחדש ומקשרים.

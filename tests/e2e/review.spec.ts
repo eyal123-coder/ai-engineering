@@ -193,7 +193,8 @@ test('שאלת ראיון בחזרה: המצב מוצג עם השאלה, והת�
   await expect(page.locator('.scenario:visible')).toContainText('100 מועמדים');
   await expect(page.locator('.review li:visible')).toHaveCount(0);
   await button(page, 'הצגת התשובה').click();
-  await expect(page.locator('.review li:visible')).toHaveCount(4);
+  await expect(page.locator('.review li:visible')).toHaveCount(6);
+  await expect(page.locator('.review li:visible .note')).toHaveText([/מקור: Elastic/, /מקור:/, /מקור:/, /מקור:/, '(שיקול הנדסי)', /מקור:/]);
   await expect(page.locator('.answer:visible')).toContainText('להקטין את N בלי לבדוק');
 });
 

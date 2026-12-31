@@ -8,7 +8,24 @@ const { points, mistake } = Astro.props;
 ---
 
 <ul>
-  {points.map((point) => <li set:html={point} />)}
+  {
+    points.map((point) => (
+      <li>
+        <Fragment set:html={point.text} />
+        <span class="note">
+          {'source' in point ? (
+            <Fragment>
+              מקור: <a href={point.source.url}>{point.source.name}</a>
+            </Fragment>
+          ) : 'computed' in point ? (
+            '(חישוב)'
+          ) : (
+            '(שיקול הנדסי)'
+          )}
+        </span>
+      </li>
+    ))
+  }
 </ul>
 <p><b>טעות נפוצה:</b> <Fragment set:html={mistake} /></p>
 
@@ -22,6 +39,11 @@ const { points, mistake } = Astro.props;
 
   li + li {
     margin-block-start: var(--space-1);
+  }
+
+  .note {
+    color: var(--soft);
+    font-size: 16px;
   }
 
   p {

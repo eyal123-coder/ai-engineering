@@ -1,5 +1,5 @@
 ---
-// שאלה בסוף צעד. הבחירה פועלת ב-CSS בלבד, ולכן גם בלי JavaScript.
+// שאלה בסוף צעד, או ניחוש קצר בתחילתו. הבחירה פועלת ב-CSS בלבד, ולכן גם בלי JavaScript.
 interface Option {
   /** טקסט התשובה. מותר HTML, למשל <bdi>. */
   text: string;
@@ -10,18 +10,20 @@ interface Option {
 
 interface Props {
   id: string;
-  /** שלוש תשובות, ואחת מהן נכונה. */
-  options: [Option, Option, Option];
+  /** אחת מהתשובות נכונה. */
+  options: [Option, Option, Option] | [Option, Option];
+  /** ניחוש לפני ההסבר: קצר, ואפשר לדלג עליו. */
+  guess?: boolean;
 }
 
-const { id, options } = Astro.props;
+const { id, options, guess = false } = Astro.props;
 if (options.filter(({ correct }) => correct).length !== 1) {
   throw new Error(`בשאלה ${id} צריכה להיות תשובה נכונה אחת`);
 }
 ---
 
-<fieldset class="question" id={id} aria-labelledby={`${id}-title ${id}-text`}>
-  <h3 id={`${id}-title`}>לפני שממשיכים</h3>
+<fieldset class:list={['question', { guess }]} id={id} aria-labelledby={`${id}-title ${id}-text`}>
+  <h3 id={`${id}-title`}>{guess ? 'ניחוש קצר' : 'לפני שממשיכים'}</h3>
   <div id={`${id}-text`}><slot /></div>
   <div class="options">
     {
@@ -36,7 +38,7 @@ if (options.filter(({ correct }) => correct).length !== 1) {
     }
   </div>
   <div class="feedback" aria-live="polite">
-    <p class="hint">נסו לענות לפני שממשיכים.</p>
+    <p class="hint">{guess ? 'לא חייבים לדעת. אפשר גם לדלג ולהמשיך לקרוא.' : 'נסו לענות לפני שממשיכים.'}</p>
     {
       options.map(({ why, correct }) => (
         <p class="why">
@@ -65,6 +67,16 @@ if (options.filter(({ correct }) => correct).length !== 1) {
   .options {
     display: grid;
     gap: var(--space-2);
+  }
+
+  .guess {
+    margin-block: 0 var(--space-4);
+    padding-block: var(--space-3);
+  }
+
+  /* התשובות קצרות, ולכן במחשב הן בשורה אחת. */
+  .guess .options {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   }
 
   label {

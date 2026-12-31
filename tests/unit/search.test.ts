@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { docs, queries } from '../../src/data/lab-31';
 import { bm25Scores, evaluate, rrfDuel, rrfScore, search, stages, tokenize } from '../../src/lib/search';
@@ -98,4 +99,26 @@ describe('מעבדת פרק 31', () => {
       expect(onlyVector.rrf).toEqual(onlyVector.vector);
     }
   });
+});
+
+it('המספרים בניחושים ובהסברים של פרק 31 מחושבים', () => {
+  const chapter = readFileSync('src/content/chapters/31-hybrid-search.mdx', 'utf8');
+  const options = { weight: 0.5, k: 60, candidates: 5, strip: false };
+  // הפתיחה: החיפוש הווקטורי מחזיר ראשון את E-4120.
+  expect(docs[search(queries[0]!, docs, options).vector[0]!]!.title).toBe('קוד E-4120');
+  // idf במסמך אחד ובארבעה מתוך 14.
+  const idf = (n: number) => Math.log(1 + (docs.length - n + 0.5) / (n + 0.5)).toFixed(2);
+  expect(chapter).toContain(`במסמך אחד מתוך ${docs.length} מקבל ${idf(1)}, ומונח שנמצא בארבעה מקבל ${idf(4)}`);
+  // Reranking: 50 מסמכים ב-0.2 שניות.
+  const seconds = (count: number) => (0.2 / 50) * count;
+  expect(seconds(1000)).toBeCloseTo(4);
+  expect(seconds(100_000) / 60).toBeCloseTo(7, 0);
+  expect(chapter).toContain(`כ־${Math.round(seconds(1_000_000) / 60)} דקות, לשאלה אחת`);
+  // RRF: שוויון במקום 62.
+  expect(rrfDuel(62, 60).winner).toBe('tie');
+  // עברית: הממוצעים לא משתנים. מדידה: תמיד בין השלושה, לא תמיד ראשון.
+  const before = evaluate(queries, docs, options);
+  expect(evaluate(queries, docs, { ...options, strip: true })).toEqual(before);
+  expect(before.rrf.recall).toBe(1);
+  expect(before.rrf.mrr).toBeLessThan(1);
 });
