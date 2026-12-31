@@ -32,22 +32,25 @@ const neighbors = await Promise.all(
     <aside>
       {draft && <p class="draft">טיוטה. הפרק עוד בבנייה.</p>}
       <nav aria-label="הצעדים בפרק">
-        <p class="position">{steps.length} צעדים</p>
+        <p class="position"><span class="where">{steps.length} צעדים</span> <span class="completed" /></p>
         <div class="bar" aria-hidden="true">{steps.map(() => <span />)}</div>
         {/* פתוח ב-HTML, כדי שהרשימה תוצג גם בלי JavaScript. במסך צר הסקריפט סוגר אותה. */}
-        <details open>
-          <summary>כל הצעדים</summary>
-          <ol role="list">
-            {
-              steps.map(({ id, name }) => (
-                <li>
-                  <a href={`#${id}`}>{name}</a>
-                  <span class="note" />
-                </li>
-              ))
-            }
-          </ol>
-        </details>
+        <div class="controls">
+          <details open>
+            <summary>כל הצעדים</summary>
+            <ol role="list">
+              {
+                steps.map(({ id, name }) => (
+                  <li>
+                    <a href={`#${id}`}>{name}</a>
+                    <span class="note" />
+                  </li>
+                ))
+              }
+            </ol>
+          </details>
+          <button type="button" class="button mode" hidden>הצגת כל הפרק</button>
+        </div>
       </nav>
     </aside>
     <div class="body">
@@ -90,25 +93,34 @@ const neighbors = await Promise.all(
     const next = chapter.querySelector('.next');
     const nextLink = next.querySelector('a');
     const list = chapter.querySelector('aside details');
+    const mode = chapter.querySelector('.mode');
     // אותו רוחב כמו ב-CSS למטה: כאן רשימת הצד עוברת אל מעל התוכן.
     const narrow = matchMedia('(max-width: 909px)');
     let done = new Set();
     let current = -1;
+    // כל הפרק ברצף. לא נשמר, ולכן רענון מחזיר לצעד אחר צעד.
+    let full = false;
 
     function show(index) {
       current = index;
+      chapter.classList.toggle('stepped', !full);
+      chapter.classList.toggle('full', full);
+      mode.textContent = full ? 'צעד אחר צעד' : 'הצגת כל הפרק';
       steps.forEach((step, i) => {
-        const state = i === index ? 'now' : done.has(step.id) ? 'done' : '';
+        // ברצף אין צעד נוכחי, כי גלילה לא נספרת.
+        const state = i === index && !full ? 'now' : done.has(step.id) ? 'done' : '';
         step.classList.toggle('current', i === index);
         links[i].parentElement.className = state;
         bars[i].className = state;
         notes[i].textContent = { now: 'עכשיו', done: 'הושלם' }[state] ?? '';
-        if (i === index) links[i].setAttribute('aria-current', 'step');
+        if (state === 'now') links[i].setAttribute('aria-current', 'step');
         else links[i].removeAttribute('aria-current');
       });
-      chapter.querySelector('.position').textContent = `צעד ${index + 1} מתוך ${steps.length}`;
+      chapter.querySelector('.where').textContent = full
+        ? `כל הפרק, ${steps.length} צעדים`
+        : `צעד ${index + 1} מתוך ${steps.length}`;
       const following = links[index + 1];
-      next.hidden = !following;
+      next.hidden = full || !following;
       if (following) {
         next.querySelector('span').textContent = `הצעד הבא: ${following.textContent}`;
         nextLink.href = following.hash;
@@ -143,6 +155,31 @@ const neighbors = await Promise.all(
       target.scrollIntoView();
     }
 
+    /** הצעד שרואים בשליש העליון של המסך. */
+    function visibleStep() {
+      const line = innerHeight / 3;
+      return Math.max(0, steps.findLastIndex((step) => step.getBoundingClientRect().top <= line));
+    }
+
+    mode.addEventListener('click', () => {
+      const index = full ? visibleStep() : current;
+      full = !full;
+      show(index);
+      fitList();
+      if (full) {
+        // בצעד הראשון שום דבר לא זז, ולכן נשארים על הכפתור.
+        if (index === 0) return;
+        steps[index].querySelector('h2').focus({ preventScroll: true });
+        steps[index].scrollIntoView();
+        return;
+      }
+      // הכתובת מתעדכנת בלי להוסיף להיסטוריה, ו-hashchange שומר את המקום.
+      if (location.hash === `#${steps[index].id}`) go();
+      else location.replace(`#${steps[index].id}`);
+    });
+    // לחיצה על הצעד שכבר בכתובת לא מפעילה hashchange, והרשימה צריכה להיסגר גם אז.
+    for (const link of links) link.addEventListener('click', fitList);
+
     // הסקריפט השני שולח את הצעדים שהושלמו, אחרי טעינה ואחרי כל שינוי.
     chapter.addEventListener('progress', ({ detail }) => {
       done = new Set(detail);
@@ -152,7 +189,7 @@ const neighbors = await Promise.all(
     window.addEventListener('hashchange', go);
     narrow.addEventListener('change', fitList);
     fitList();
-    chapter.classList.add('stepped');
+    mode.hidden = false;
     show(Math.max(0, fromHash()));
     saveReached();
   })();
@@ -176,6 +213,8 @@ const neighbors = await Promise.all(
   function draw(ok: boolean) {
     const { done, finished } = progress;
     chapter.dispatchEvent(new CustomEvent('progress', { detail: done }));
+    chapter.classList.toggle('finished', !!finished);
+    chapter.querySelector('.completed')!.textContent = finished ? 'הפרק הושלם' : '';
     finish.querySelector('span')!.textContent = finished
       ? `סיימתם את הפרק ב־${hebrewDay(finished)}.`
       : 'אפשר לסיים גם בלי לפתור את כל המשימות.';
@@ -209,9 +248,11 @@ const neighbors = await Promise.all(
 
   finishButton.addEventListener('click', () => {
     const finished = progress.finished ? undefined : localDay();
+    // ברצף לא מסמנים צעדים. הפרק נחשב גמור לפי finished בלבד.
+    const mark = finished && chapter.classList.contains('stepped');
     save((stored) => ({
       ...stored,
-      done: finished ? withStep(stored.done, lastStep) : stored.done.filter((id) => id !== lastStep),
+      done: finished ? (mark ? withStep(stored.done, lastStep) : stored.done) : stored.done.filter((id) => id !== lastStep),
       finished,
     }));
   });
@@ -256,6 +297,13 @@ const neighbors = await Promise.all(
     font-weight: 700;
   }
 
+  .completed:not(:empty) {
+    margin-inline-start: var(--space-2);
+    padding-inline: 6px;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
   .bar {
     display: none;
     gap: var(--space-1);
@@ -287,9 +335,102 @@ const neighbors = await Promise.all(
     cursor: pointer;
   }
 
+  .mode {
+    min-height: 44px;
+    margin-block-start: var(--space-3);
+    padding-block: var(--space-1);
+    font-size: 16px;
+  }
+
+  .mode[hidden] {
+    display: none;
+  }
+
+  /* ברצף הרשימה נשארת על המסך, אם יש לה מקום. */
+  @media (min-width: 910px) and (min-height: 560px) {
+    .full aside {
+      position: sticky;
+      inset-block-start: var(--space-4);
+    }
+  }
+
   @media (max-width: 909px) {
     summary {
       display: list-item;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    details[open] {
+      flex-basis: 100%;
+    }
+
+    .mode {
+      margin: 0;
+      padding-inline: var(--space-3);
+    }
+
+    /* שורה אחת שנשארת למעלה. הרשימה נפתחת מעל הטקסט ולא מזיזה אותו. */
+    .full aside {
+      position: sticky;
+      z-index: 1;
+      inset-block-start: 0;
+      padding-block: var(--space-2);
+      border-block-end: 2px solid var(--ink);
+      background: var(--bg);
+    }
+
+    .full nav {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .full .controls {
+      flex: 1;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+
+    .full .position {
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .full .completed {
+      display: block;
+      margin: 0;
+    }
+
+    .full .where,
+    .full:not(.finished) .position {
+      display: none;
+    }
+
+    .full details[open] {
+      flex-basis: auto;
+    }
+
+    .full ol {
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: 0;
+      max-height: 70vh;
+      overflow-y: auto;
+      padding-inline: var(--space-3);
+      border: 2px solid var(--ink);
+      background: var(--bg);
+    }
+
+    /* כדי שקישור או פוקוס לא ייעצרו מתחת לשורה. לא scroll-padding, כי אז פוקוס על השורה עצמה מזיז את הדף. */
+    .full .body :global(:is([id], a, button, input, textarea, summary, [tabindex])) {
+      scroll-margin-block-start: 84px;
     }
   }
 

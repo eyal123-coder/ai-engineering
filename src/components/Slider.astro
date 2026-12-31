@@ -20,7 +20,10 @@ const { name, label, min, max, step = 1, value } = Astro.props;
 <script>
   for (const slider of document.querySelectorAll('.slider')) {
     const input = slider.querySelector('input')!;
-    input.addEventListener('input', () => (slider.querySelector('.value')!.textContent = input.value));
+    const draw = () => (slider.querySelector('.value')!.textContent = input.value);
+    input.addEventListener('input', draw);
+    // ייתכן שהזיזו את המחוון לפני שהסקריפט נטען.
+    draw();
   }
 </script>
 

@@ -29,6 +29,12 @@ describe('המשך לימוד', () => {
     });
   });
 
+  it('פרק שהסתיים בלי אף צעד מסומן מוצג כגמור', () => {
+    const { text, bar } = resume(chapter, { done: [], step: 'a', finished: '2026-12-30' });
+    expect(text).not.toContain('צעד');
+    expect(bar).toEqual(['done', 'done', 'done']);
+  });
+
   it('פרק שהסתיים', () => {
     expect(resume(chapter, { done: ['a'], step: 'b', finished: '2026-12-30' })).toMatchObject({
       heading: 'סיימתם את פרק 31',

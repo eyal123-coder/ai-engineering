@@ -90,6 +90,45 @@ test('בלי אחסון, צעד שהושלם לפני הטעינה נשאר מס
   await expect(page.locator('.chapter .unsaved')).toContainText('לא זמינה');
 });
 
+test('"הצגת כל הפרק" עובד לפני הטעינה, ונשאר אחריה', async ({ page }) => {
+  const load = await openSlow(page, '#rrf');
+  await page.evaluate(() => document.querySelector<HTMLElement>('.mode')!.click());
+  await expect(page.locator('.step:visible')).toHaveCount(7);
+  await load();
+  await expect(page.locator('.step:visible')).toHaveCount(7);
+  await expect(page.locator('.finish')).toBeVisible();
+  expect((await stored(page)).chapters[31]).toEqual({ done: [], step: 'rrf' });
+});
+
+test('המעבדה: שאלה ומחוון שנבחרו לפני הטעינה מתאימים לתוצאות', async ({ page }) => {
+  const load = await openSlow(page, '#lab');
+  await page.evaluate(() => {
+    document.querySelectorAll<HTMLElement>('[name="lab-query"]')[2]!.click();
+    const slider = document.querySelector<HTMLInputElement>('.lab [name="candidates"]')!;
+    slider.value = '1';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await load();
+  const result = () =>
+    page.locator('.lab').evaluate((lab) => ({
+      query: lab.querySelector<HTMLInputElement>('[name="lab-query"]:checked')!.value,
+      value: lab.querySelector('[name="candidates"]')!.parentElement!.querySelector('.value')!.textContent,
+      flow: [...lab.querySelectorAll('[data-doc]')].map((el) => el.outerHTML),
+      details: lab.querySelector('.details')!.textContent,
+      cost: lab.querySelector('.cost')!.textContent,
+    }));
+  await expect(page.locator('.lab [data-doc]').first()).toBeAttached();
+  const early = await result();
+  expect(early).toMatchObject({ query: '2', value: '1' });
+  expect(early.details).toContain('(המסמך הנכון)');
+  // אותן בחירות אחרי הטעינה נותנות בדיוק אותה תוצאה.
+  const radios = page.locator('[name="lab-query"]');
+  await radios.nth(0).check();
+  expect((await result()).flow).not.toEqual(early.flow);
+  await radios.nth(2).check();
+  expect(await result()).toEqual(early);
+});
+
 /** blocked: כל גישה זורקת. full: אפשר לקרוא ואי אפשר לכתוב. broken: מה ששמור פגום. */
 async function breakStorage(page: Page, how: 'blocked' | 'full' | 'broken') {
   await page.addInitScript(

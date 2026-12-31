@@ -118,8 +118,9 @@ const columns = [['bm25', 'vector'], ['rrf'], ['rerank']] as const;
   const button = (stage: Stage, doc: number) =>
     stageBox(stage).querySelector<HTMLElement>(`[data-doc="${doc}"]`);
 
-  let queryIndex = 0;
-  let selected = 0;
+  // ייתכן שבחרו שאלה לפני שהסקריפט נטען.
+  let queryIndex = Number(root.querySelector<HTMLInputElement>('[name="lab-query"]:checked')!.value);
+  let selected = queries[queryIndex]!.relevant;
   let rankings: Rankings;
 
   const options = (): Options => ({

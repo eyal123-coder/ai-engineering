@@ -142,6 +142,153 @@ test('"סיימתי את הפרק": רק בצעד האחרון, נשמר עם ת
   expect(await progress()).toEqual({ done: [], step: 'interview' });
 });
 
+const showAll = (page: Page) => page.getByRole('button', { name: 'הצגת כל הפרק' });
+const showSteps = (page: Page) => page.getByRole('button', { name: 'צעד אחר צעד' });
+/** המרחק של ראש הצעד מראש החלון. */
+const topOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => el.getBoundingClientRect().top);
+
+for (const width of [375, 1280]) {
+  test(`${width}px: "הצגת כל הפרק", רשימה, "אחורה" וחזרה לצעד שרואים`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${path}#rrf`);
+    expect((await showAll(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await showAll(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.step:visible')).toHaveCount(7);
+    await expect(step(page, 'rrf').locator('h2')).toBeFocused();
+    await expect(step(page, 'rrf').locator('h2')).toBeInViewport();
+    await expect(page.locator('.position')).toHaveText('כל הפרק, 7 צעדים');
+    await expect(page.locator('.bar')).toBeHidden();
+    await expect(page.getByRole('link', { name: 'לצעד הבא' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'סיימתי את הפרק' })).toBeVisible();
+    await expect(page.locator('[aria-current="step"]')).toHaveCount(0);
+    await expect(page.getByText('עכשיו', { exact: true })).toHaveCount(0);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    // הרשימה והכפתור נשארים על המסך, והרשימה גוללת למקום בלי להסתיר את הכותרת.
+    const summary = page.getByText('כל הצעדים', { exact: true });
+    const pick = async (name: string) => {
+      if (width === 375) await summary.click();
+      await page.locator('aside').getByRole('link', { name, exact: true }).click();
+    };
+    await pick('מדידה וטעויות');
+    await expect(page).toHaveURL(/#measure$/);
+    await expect(step(page, 'measure').locator('h2')).toBeInViewport();
+    await expect(showSteps(page)).toBeInViewport();
+    if (width === 375) {
+      await expect(page.locator('aside ol')).toBeHidden();
+      const bar = (await page.locator('aside').boundingBox())!;
+      expect(await topOf(page, '#measure')).toBeGreaterThanOrEqual(bar.y + bar.height);
+    }
+    // אותו צעד שוב, אחרי שגללו ממנו: הכתובת לא משתנה, והרשימה עדיין מחזירה אליו.
+    await page.evaluate(() => document.querySelector('#why')!.scrollIntoView());
+    await pick('מדידה וטעויות');
+    await expect(step(page, 'measure').locator('h2')).toBeInViewport();
+    if (width === 375) await expect(page.locator('aside ol')).toBeHidden();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/#rrf$/);
+    await expect(step(page, 'rrf').locator('h2')).toBeInViewport();
+    await expect(page.locator('.step:visible')).toHaveCount(7);
+
+    // חוזרים לצעד שגללו אליו, ולא לצעד שבכתובת.
+    await page.evaluate(() => document.querySelector('#hebrew')!.scrollIntoView());
+    // פוקוס על הכפתור שנשאר למעלה לא מזיז את הדף.
+    const before = await topOf(page, '#hebrew');
+    await showSteps(page).focus();
+    expect(await topOf(page, '#hebrew')).toBeCloseTo(before, 0);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.step:visible')).toHaveCount(1);
+    await expect(step(page, 'hebrew').locator('h2')).toBeFocused();
+    await expect(page).toHaveURL(/#hebrew$/);
+    await expect.poll(async () => (await stored(page)).chapters[31]).toEqual({ done: [], step: 'hebrew' });
+    await showAll(page).click();
+    await page.reload();
+    await expect(page.locator('.step:visible')).toHaveCount(1);
+  });
+}
+
+test('כל הפרק: קישור לאמצע צעד, המעבדה והעורך', async ({ page }) => {
+  await page.goto(path);
+  // במקלדת, כי WebKit לא מעביר פוקוס לכפתור בלחיצת עכבר.
+  await showAll(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(showSteps(page)).toBeFocused();
+  await step(page, 'rrf').getByRole('link', { name: 'במעבדה' }).click();
+  await expect(page.locator('#lab')).toBeInViewport();
+  await page.locator('[name="lab-query"]').nth(2).check();
+  await expect(page.locator('.lab .details')).toContainText('(המסמך הנכון)');
+  expect(await page.locator('.flow path').count()).toBeGreaterThan(0);
+  const editor = page.locator('textarea').first();
+  await editor.fill('x = 1');
+  await expect.poll(async () => Object.values((await stored(page)).code)).toEqual(['x = 1']);
+});
+
+test('כל הפרק: גלילה לא נשמרת, וסיום בלי צעדים מסומנים מוצג כגמור בכל האתר', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-30T10:00:00'));
+  await page.goto(path);
+  await expect(page.locator('.finish')).toBeAttached();
+  await showAll(page).click();
+  for (const [id] of steps) {
+    await page.evaluate((id) => document.getElementById(id)!.scrollIntoView(), id);
+    await expect(step(page, id).locator('h2')).toBeInViewport();
+  }
+  const progress = async () => (await stored(page)).chapters[31];
+  expect(await progress()).toEqual({ done: [], step: 'why' });
+  await page.getByRole('button', { name: 'סיימתי את הפרק' }).click();
+  await expect(page.getByText(/^סיימתם את הפרק ב־/)).toBeVisible();
+  expect(await progress()).toEqual({ done: [], step: 'why', finished: '2026-12-30' });
+  await expect(page.locator('li.done')).toHaveCount(0);
+
+  // יום אחרי הסיום: ראש הדף, המפה והחזרות.
+  await page.clock.setFixedTime(new Date('2026-12-31T10:00:00'));
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('סיימתם את פרק 31');
+  await expect(page.locator('.hero .text')).not.toContainText('צעד');
+  await expect(page.locator('.hero .bar .done')).toHaveCount(7);
+  await expect(page.locator('#map')).toHaveText('1 מתוך 43 פרקים במסלול');
+  await expect(page.locator('[data-chapter="31"] .check')).toBeVisible();
+  await expect(page.locator('.review .status')).toHaveText(/^שאלה 1 מתוך \d+$/);
+
+  await page.goto(path);
+  await showAll(page).click();
+  await page.getByRole('button', { name: 'ביטול הסיום' }).click();
+  expect(await progress()).toEqual({ done: [], step: 'why' });
+});
+
+for (const width of [320, 375, 1280]) {
+  test(`${width}px: "הפרק הושלם" בכל הצעדים ובשני המצבים, עד "ביטול הסיום"`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${path}#interview`);
+    const label = page.getByText('הפרק הושלם', { exact: true });
+    const cancel = page.getByRole('button', { name: 'ביטול הסיום' });
+    await expect(page.locator('.finish')).toBeVisible();
+    await expect(label).toHaveCount(0);
+    await page.getByRole('button', { name: 'סיימתי את הפרק' }).click();
+    await expect(label).toBeVisible();
+    await page.reload();
+    for (const [i, [id]] of steps.entries()) {
+      await page.evaluate((id) => (location.hash = id), id);
+      await expect(page.locator('.position')).toHaveText(`צעד ${i + 1} מתוך 7 הפרק הושלם`);
+      await expect(label).toBeVisible();
+    }
+    // הפס והצעדים לא השתנו.
+    await expect(page.locator('li.done')).toHaveCount(0);
+    await expect(page.locator('.bar .now')).toHaveCount(1);
+
+    await showAll(page).click();
+    await expect(label).toBeInViewport({ ratio: 1 });
+    await expect(showSteps(page)).toBeInViewport({ ratio: 1 });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    if (width < 910) expect((await page.locator('aside').boundingBox())!.height).toBeLessThanOrEqual(64);
+    await cancel.click();
+    await expect(label).toHaveCount(0);
+    await showSteps(page).click();
+    await expect(page.locator('.position')).toHaveText(/^צעד \d מתוך 7\s*$/);
+  });
+}
+
 for (const kind of ['חסום', 'פגום'] as const) {
   test(`localStorage ${kind}: הפרק עובד בלי שמירה`, async ({ page }) => {
     const errors: Error[] = [];
@@ -164,6 +311,10 @@ for (const kind of ['חסום', 'פגום'] as const) {
     await expect(page.getByText('הושלם', { exact: true })).toHaveCount(6);
     await page.getByRole('button', { name: 'סיימתי את הפרק' }).click();
     await expect(page.getByRole('button', { name: 'ביטול הסיום' })).toBeVisible();
+    await showAll(page).click();
+    await expect(page.locator('.step:visible')).toHaveCount(7);
+    await showSteps(page).click();
+    await expect(page.locator('.step:visible')).toHaveCount(1);
     if (kind === 'פגום') {
       expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe('{broken');
     }
@@ -439,6 +590,7 @@ test.describe('בלי JavaScript', () => {
     await expect(page.getByRole('link', { name: 'לצעד הבא' })).toBeHidden();
     await expect(page.locator('.bar')).toBeHidden();
     await expect(page.locator('.finish')).toBeHidden();
+    await expect(page.locator('.mode')).toBeHidden();
     await expect(page.locator('.copy')).toHaveCount(0);
     await page.locator('aside a[href="#hebrew"]').click();
     await expect(step(page, 'hebrew').locator('h2')).toBeInViewport();
